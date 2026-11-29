@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { MOOD_NOTE_LIMIT, type AppDataV1, type CustomBackgrounds } from '../lib/types';
+import {
+  LEARNING_GOAL_LIMIT,
+  MOOD_NOTE_LIMIT,
+  type AppDataV1,
+  type CustomBackgrounds,
+  type LearningGoal,
+} from '../lib/types';
 import type { FocusSession, MoodId, MoodNote, Task } from '../lib/types';
 import { clearData, createDefaultData, loadData, saveData } from '../lib/storage';
 import {
@@ -24,6 +30,7 @@ import {
   updateMoodNote as updateMoodNoteInNotes,
   type MoodNoteInput,
 } from '../features/journal/journal';
+import { clearAiConfig } from '../features/learning/aiConfig';
 
 export interface UseAppDataResult {
   mood: MoodId;
@@ -31,6 +38,7 @@ export interface UseAppDataResult {
   focusSessions: FocusSession[];
   moodNotes: MoodNote[];
   customBackgrounds: CustomBackgrounds;
+  learningGoals: LearningGoal[];
   setMood: (next: MoodId) => void;
   createTask: (draft: TaskDraft) => void;
   toggleTask: (id: string) => void;
@@ -44,6 +52,8 @@ export interface UseAppDataResult {
   createMoodNote: (input: MoodNoteInput) => MoodNote | null;
   updateMoodNote: (id: string, input: MoodNoteInput) => void;
   deleteMoodNote: (id: string) => void;
+  saveLearningGoal: (goal: LearningGoal) => void;
+  deleteLearningGoal: (id: string) => void;
   exportData: () => ExportResult;
   clearAppData: () => void;
   storageError: boolean;
@@ -163,11 +173,35 @@ export function useAppData(): UseAppDataResult {
     }));
   }, []);
 
+  const saveLearningGoal = useCallback((goal: LearningGoal) => {
+    setData((prev) => {
+      const goals = prev.learningGoals ?? [];
+      const index = goals.findIndex((item) => item.id === goal.id);
+      if (index === -1) {
+        return {
+          ...prev,
+          learningGoals: [...goals, goal].slice(-LEARNING_GOAL_LIMIT),
+        };
+      }
+      const next = [...goals];
+      next[index] = goal;
+      return { ...prev, learningGoals: next };
+    });
+  }, []);
+
+  const deleteLearningGoal = useCallback((id: string) => {
+    setData((prev) => ({
+      ...prev,
+      learningGoals: (prev.learningGoals ?? []).filter((goal) => goal.id !== id),
+    }));
+  }, []);
+
   const exportData = useCallback(() => buildExportData(data), [data]);
 
   // 真正清掉 lumina:data / lumina:theme，再以默认数据重新起一份（不会把旧数据写回）。
   const clearAppData = useCallback(() => {
     clearData();
+    clearAiConfig();
     setPreview(null);
     setData(createDefaultData());
   }, []);
@@ -178,6 +212,7 @@ export function useAppData(): UseAppDataResult {
     focusSessions: data.focusSessions ?? [],
     moodNotes: data.moodNotes ?? [],
     customBackgrounds: data.customBackgrounds ?? {},
+    learningGoals: data.learningGoals ?? [],
     setMood,
     createTask,
     toggleTask,
@@ -191,6 +226,8 @@ export function useAppData(): UseAppDataResult {
     createMoodNote,
     updateMoodNote,
     deleteMoodNote,
+    saveLearningGoal,
+    deleteLearningGoal,
     exportData,
     clearAppData,
     storageError,

@@ -143,6 +143,15 @@ describe('exportData', () => {
       focusSessions: [focusSession(60, NOW)],
       moodNotes: [{ ...moodNote('记一笔', NOW), updatedAt: NOW.toISOString() }],
       customBackgrounds: { positive: 'data:image/jpeg;base64,AAAA' },
+      learningGoals: [
+        {
+          id: 'goal-1',
+          title: '考研数学',
+          stages: [],
+          createdAt: NOW.toISOString(),
+          updatedAt: NOW.toISOString(),
+        },
+      ],
     };
 
     const { filename, json } = exportData(data, NOW);
@@ -157,6 +166,8 @@ describe('exportData', () => {
     expect(parsed.moodNotes[0].content).toBe('记一笔');
     expect(parsed.moodNotes[0].updatedAt).toBe(NOW.toISOString());
     expect(parsed.customBackgrounds).toEqual({ positive: 'data:image/jpeg;base64,AAAA' });
+    expect(parsed.learningGoals).toHaveLength(1);
+    expect(parsed.learningGoals[0].title).toBe('考研数学');
     expect(parsed.backup).toBeUndefined();
   });
 
@@ -173,5 +184,6 @@ describe('exportData', () => {
     expect(parsed.focusSessions).toEqual([]);
     expect(parsed.moodNotes).toEqual([]);
     expect(parsed.customBackgrounds).toEqual({});
+    expect(parsed.learningGoals).toEqual([]);
   });
 });

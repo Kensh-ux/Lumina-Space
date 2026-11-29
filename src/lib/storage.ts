@@ -4,6 +4,7 @@ import {
   MOOD_LOG_LIMIT,
   MOOD_NOTE_LIMIT,
   MOOD_IDS,
+  normalizeLearningGoals,
   normalizeMoodNote,
   normalizeTask,
   STORAGE_KEY,
@@ -142,6 +143,7 @@ function normalizeData(value: unknown): AppDataV1 | null {
     focusSessions: normalizeFocusSessions(data.focusSessions),
     moodNotes: normalizeMoodNotes(data.moodNotes),
     customBackgrounds: normalizeCustomBackgrounds(data.customBackgrounds),
+    learningGoals: normalizeLearningGoals(data.learningGoals),
   };
 }
 
@@ -172,6 +174,7 @@ function migrateMissingTasks(value: unknown): AppDataV1 | null {
     focusSessions: [],
     moodNotes: [],
     customBackgrounds: {},
+    learningGoals: [],
   };
 }
 
@@ -195,6 +198,7 @@ export function createDefaultData(): AppDataV1 {
     focusSessions: [],
     moodNotes: [],
     customBackgrounds: {},
+    learningGoals: [],
   };
 }
 

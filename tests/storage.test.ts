@@ -722,6 +722,70 @@ describe('clearData', () => {
   });
 });
 
+describe('learningGoals', () => {
+  it('round-trips a valid learning goal', () => {
+    const data = createDefaultData();
+    data.learningGoals = [
+      {
+        id: 'goal-1',
+        title: '考研数学',
+        description: '基础阶段',
+        targetDate: '2026-12-20',
+        stages: [
+          {
+            id: 'stage-1',
+            title: '高数',
+            items: [
+              {
+                id: 'item-1',
+                title: '极限',
+                done: true,
+                completedAt: '2026-11-29T10:00:00.000Z',
+                createdAt: '2026-11-20T10:00:00.000Z',
+              },
+            ],
+          },
+        ],
+        createdAt: '2026-11-20T10:00:00.000Z',
+        updatedAt: '2026-11-29T10:00:00.000Z',
+      },
+    ];
+
+    expect(saveData(data, storage)).toBe(true);
+    const loaded = loadData(storage);
+    expect(loaded.learningGoals).toEqual(data.learningGoals);
+    expect(storage.getItem(BACKUP_KEY)).toBeNull();
+  });
+
+  it('drops invalid goals and duplicate ids, keeping the good one', () => {
+    const base = createDefaultData();
+    base.learningGoals = [
+      {
+        id: 'goal-1',
+        title: '  考研数学  ',
+        stages: [],
+        createdAt: '2026-11-20T10:00:00.000Z',
+        updatedAt: '2026-11-20T10:00:00.000Z',
+      },
+      {
+        id: 'goal-1',
+        title: '重复',
+        stages: [],
+        createdAt: '2026-11-20T10:00:00.000Z',
+        updatedAt: '2026-11-20T10:00:00.000Z',
+      },
+      { id: '', title: '没有 id', stages: [], createdAt: '', updatedAt: '' },
+      { id: 'goal-2', title: '   ', stages: [], createdAt: '', updatedAt: '' },
+    ];
+    storage.setItem(KEY, JSON.stringify(base));
+
+    const loaded = loadData(storage);
+    expect(loaded.learningGoals).toHaveLength(1);
+    expect(loaded.learningGoals?.[0].title).toBe('考研数学');
+    expect(storage.getItem(BACKUP_KEY)).toBeNull();
+  });
+});
+
 describe('存储不可用（禁用站点数据）', () => {
   it('读取 window.localStorage 抛 SecurityError 时降级为无存储', () => {
     const original = Object.getOwnPropertyDescriptor(window, 'localStorage');

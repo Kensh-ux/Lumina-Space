@@ -1,29 +1,17 @@
-import type { CustomBackgrounds, FocusSession, MoodId, Task } from '../lib/types';
+import type { CustomBackgrounds, FocusSession, LearningGoal, MoodId, Task } from '../lib/types';
 import type { ExportResult } from '../lib/data';
 import type { TaskDraft, TaskPatch } from '../features/tasks/task';
 import SettingsPanel from '../features/settings/SettingsPanel';
+import LearningPanel from '../features/learning/LearningPanel';
 import { useAudio } from '../lib/AudioProvider';
 import SidebarResizeHandle from './SidebarResizeHandle';
 import { FocusPanel, JournalPanel, PlannerPanel, TodayPanel } from './SidebarPanels';
 import { useSidebarPanels, type SidebarPanelId } from './useSidebarPanels';
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, type SidebarLayout } from './useSidebar';
+import SidebarNav, { getModuleLabel } from './SidebarNav';
 import styles from './Sidebar.module.css';
 
 export type { SidebarPanelId } from './useSidebarPanels';
-
-interface ModuleMeta {
-  id: SidebarPanelId;
-  label: string;
-  icon: string;
-}
-
-const MODULES: readonly ModuleMeta[] = [
-  { id: 'today', label: '今日', icon: '📋' },
-  { id: 'planner', label: '规划师', icon: '🗓️' },
-  { id: 'journal', label: '情绪记录', icon: '📖' },
-  { id: 'focus', label: '专注', icon: '⏳' },
-  { id: 'settings', label: '设置', icon: '⚙️' },
-];
 
 interface SidebarProps {
   layout: SidebarLayout;
@@ -43,6 +31,11 @@ interface SidebarProps {
   onExportData: () => ExportResult;
   onClearData: () => void;
   storageError: boolean;
+  learningGoals: readonly LearningGoal[];
+  selectedLearningGoalId: string | null;
+  onSelectLearningGoal: (id: string) => void;
+  onSaveLearningGoal: (goal: LearningGoal) => void;
+  onDeleteLearningGoal: (id: string) => void;
   onPanelChange?: (panel: SidebarPanelId) => void;
   initialPanel?: SidebarPanelId | null;
 }
@@ -64,13 +57,18 @@ export default function Sidebar({
   onExportData,
   onClearData,
   storageError,
+  learningGoals,
+  selectedLearningGoalId,
+  onSelectLearningGoal,
+  onSaveLearningGoal,
+  onDeleteLearningGoal,
   onPanelChange,
   initialPanel = null,
 }: SidebarProps) {
   const { activePanel, sheetOpen, isMobile, sheetCloseRef, navRefs, setSheetOpen, handleSelect } =
     useSidebarPanels(initialPanel, layout, onPanelChange);
-  const activeLabel = MODULES.find((module) => module.id === activePanel)?.label ?? '今日';
-  const { playHover, playClick, playOpen, playClose } = useAudio();
+  const activeLabel = getModuleLabel(activePanel);
+  const { playHover, playOpen, playClose } = useAudio();
   return (
     <aside
       className={styles.sidebar}
@@ -100,35 +98,7 @@ export default function Sidebar({
           <span aria-hidden="true">{layout.expanded ? '«' : '☰'}</span>
         </button>
       </header>
-      <nav className={styles.moduleNav} aria-label="侧栏模块">
-        {MODULES.map((module) => (
-          <button
-            key={module.id}
-            ref={(element) => {
-              navRefs.current[module.id] = element;
-            }}
-            type="button"
-            className={styles.moduleButton}
-            aria-current={activePanel === module.id ? 'page' : undefined}
-            aria-label={module.label}
-            title={module.label}
-            onPointerEnter={playHover}
-            onClick={() => {
-              if (module.id !== activePanel) {
-                playOpen();
-              } else {
-                playClick();
-              }
-              handleSelect(module.id);
-            }}
-          >
-            <span className={styles.moduleIcon} aria-hidden="true">
-              {module.icon}
-            </span>
-            <span className={styles.moduleLabel}>{module.label}</span>
-          </button>
-        ))}
-      </nav>
+      <SidebarNav activePanel={activePanel} navRefs={navRefs} onSelect={handleSelect} />
       <div className={styles.panelContent}>
         <div className={styles.sheetHeader}>
           <span className={styles.sheetTitle}>{activeLabel}</span>
@@ -155,6 +125,21 @@ export default function Sidebar({
           />
         ) : null}
         {activePanel === 'planner' ? <PlannerPanel /> : null}
+        {activePanel === 'learning' ? (
+          <LearningPanel
+            goals={learningGoals}
+            selectedGoalId={selectedLearningGoalId}
+            onSelectGoal={(id) => {
+              onSelectLearningGoal(id);
+              if (isMobile) {
+                playClose();
+                setSheetOpen(false);
+              }
+            }}
+            onSaveGoal={onSaveLearningGoal}
+            onDeleteGoal={onDeleteLearningGoal}
+          />
+        ) : null}
         {activePanel === 'journal' ? <JournalPanel /> : null}
         {activePanel === 'focus' ? (
           <FocusPanel sessions={focusSessions} onComplete={onRecordFocusSession} onClearSessions={onClearFocusSessions} />

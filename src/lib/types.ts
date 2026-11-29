@@ -48,6 +48,30 @@ export interface MoodNote {
   updatedAt?: string;
 }
 
+export interface LearningItem {
+  id: string;
+  title: string;
+  done: boolean;
+  completedAt: string | null;
+  createdAt: string;
+}
+
+export interface LearningStage {
+  id: string;
+  title: string;
+  items: LearningItem[];
+}
+
+export interface LearningGoal {
+  id: string;
+  title: string;
+  description?: string;
+  targetDate?: string | null;
+  stages: LearningStage[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 export const MOOD_LOG_LIMIT = 365;
 export const FOCUS_SESSION_LIMIT = 500;
 export const MIN_FOCUS_SESSION_SECONDS = 60;
@@ -56,6 +80,13 @@ export const MOOD_NOTE_SCORE_MIN = -724;
 export const MOOD_NOTE_SCORE_MAX = 597;
 export const MOOD_NOTE_EMOTION_MAX_LENGTH = 16;
 export const MOOD_NOTE_CONTENT_MAX_LENGTH = 500;
+export const LEARNING_GOAL_LIMIT = 50;
+export const LEARNING_STAGE_LIMIT = 40;
+export const LEARNING_ITEM_LIMIT = 200;
+export const LEARNING_GOAL_TITLE_MAX_LENGTH = 80;
+export const LEARNING_GOAL_DESCRIPTION_MAX_LENGTH = 500;
+export const LEARNING_STAGE_TITLE_MAX_LENGTH = 80;
+export const LEARNING_ITEM_TITLE_MAX_LENGTH = 160;
 
 export function isValidPriority(value: unknown): value is TaskPriority {
   return value === 1 || value === 2 || value === 3;
@@ -178,6 +209,145 @@ export function normalizeMoodNote(value: unknown): MoodNote | null {
   return normalized;
 }
 
+function trimToLength(value: string, maxLength: number): string {
+  return Array.from(value.trim()).slice(0, maxLength).join('');
+}
+
+export function normalizeLearningItem(value: unknown): LearningItem | null {
+  if (typeof value !== 'object' || value === null) {
+    return null;
+  }
+  const item = value as Record<string, unknown>;
+  if (typeof item.id !== 'string' || item.id.length === 0) {
+    return null;
+  }
+  if (typeof item.title !== 'string') {
+    return null;
+  }
+  const title = trimToLength(item.title, LEARNING_ITEM_TITLE_MAX_LENGTH);
+  if (title.length === 0) {
+    return null;
+  }
+  if (typeof item.done !== 'boolean') {
+    return null;
+  }
+  if (typeof item.createdAt !== 'string' || Number.isNaN(Date.parse(item.createdAt))) {
+    return null;
+  }
+  return {
+    id: item.id,
+    title,
+    done: item.done,
+    completedAt:
+      typeof item.completedAt === 'string' && !Number.isNaN(Date.parse(item.completedAt))
+        ? item.completedAt
+        : null,
+    createdAt: item.createdAt,
+  };
+}
+
+export function normalizeLearningStage(value: unknown): LearningStage | null {
+  if (typeof value !== 'object' || value === null) {
+    return null;
+  }
+  const stage = value as Record<string, unknown>;
+  if (typeof stage.id !== 'string' || stage.id.length === 0) {
+    return null;
+  }
+  if (typeof stage.title !== 'string') {
+    return null;
+  }
+  const title = trimToLength(stage.title, LEARNING_STAGE_TITLE_MAX_LENGTH);
+  if (title.length === 0) {
+    return null;
+  }
+  const items: LearningItem[] = [];
+  const seenItemIds = new Set<string>();
+  if (Array.isArray(stage.items)) {
+    for (const value of stage.items) {
+      const item = normalizeLearningItem(value);
+      if (item && !seenItemIds.has(item.id)) {
+        seenItemIds.add(item.id);
+        items.push(item);
+      }
+    }
+  }
+  return {
+    id: stage.id,
+    title,
+    items: items.slice(0, LEARNING_ITEM_LIMIT),
+  };
+}
+
+export function normalizeLearningGoal(value: unknown): LearningGoal | null {
+  if (typeof value !== 'object' || value === null) {
+    return null;
+  }
+  const goal = value as Record<string, unknown>;
+  if (typeof goal.id !== 'string' || goal.id.length === 0) {
+    return null;
+  }
+  if (typeof goal.title !== 'string') {
+    return null;
+  }
+  const title = trimToLength(goal.title, LEARNING_GOAL_TITLE_MAX_LENGTH);
+  if (title.length === 0) {
+    return null;
+  }
+  if (typeof goal.createdAt !== 'string' || Number.isNaN(Date.parse(goal.createdAt))) {
+    return null;
+  }
+  const stages: LearningStage[] = [];
+  const seenStageIds = new Set<string>();
+  if (Array.isArray(goal.stages)) {
+    for (const value of goal.stages) {
+      const stage = normalizeLearningStage(value);
+      if (stage && !seenStageIds.has(stage.id)) {
+        seenStageIds.add(stage.id);
+        stages.push(stage);
+      }
+    }
+  }
+  const normalized: LearningGoal = {
+    id: goal.id,
+    title,
+    stages: stages.slice(0, LEARNING_STAGE_LIMIT),
+    createdAt: goal.createdAt,
+    updatedAt:
+      typeof goal.updatedAt === 'string' && !Number.isNaN(Date.parse(goal.updatedAt))
+        ? goal.updatedAt
+        : goal.createdAt,
+  };
+  if (typeof goal.description === 'string') {
+    const description = trimToLength(goal.description, LEARNING_GOAL_DESCRIPTION_MAX_LENGTH);
+    if (description.length > 0) {
+      normalized.description = description;
+    }
+  }
+  if (goal.targetDate === null) {
+    normalized.targetDate = null;
+  } else if (isValidDueDate(goal.targetDate)) {
+    normalized.targetDate = goal.targetDate;
+  }
+  return normalized;
+}
+
+export function normalizeLearningGoals(value: unknown): LearningGoal[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  const goals: LearningGoal[] = [];
+  const seenIds = new Set<string>();
+  for (const entry of value) {
+    const goal = normalizeLearningGoal(entry);
+    if (goal && !seenIds.has(goal.id)) {
+      seenIds.add(goal.id);
+      goals.push(goal);
+    }
+  }
+  return goals.slice(0, LEARNING_GOAL_LIMIT);
+}
+
 export interface AppDataV1 {
   schemaVersion: 1;
   tasks: Task[];
@@ -189,4 +359,5 @@ export interface AppDataV1 {
   focusSessions?: FocusSession[];
   moodNotes?: MoodNote[];
   customBackgrounds?: CustomBackgrounds;
+  learningGoals?: LearningGoal[];
 }

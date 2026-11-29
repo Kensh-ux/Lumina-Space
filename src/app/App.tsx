@@ -5,6 +5,7 @@ import { useAudio } from '../lib/AudioProvider';
 import Sidebar, { type SidebarPanelId } from './Sidebar';
 import PlannerView from './PlannerView';
 import JournalView from '../features/journal/JournalView';
+import LearningView from '../features/learning/LearningView';
 import Stage from './Stage';
 import TodayOrb from './TodayOrb';
 import { useAppData } from './useAppData';
@@ -23,6 +24,7 @@ function readInitialPanel(): SidebarPanelId | null {
   const value = readDevParam('panel');
   return value === 'today' ||
     value === 'planner' ||
+    value === 'learning' ||
     value === 'journal' ||
     value === 'focus' ||
     value === 'settings'
@@ -47,6 +49,7 @@ function App() {
     focusSessions,
     moodNotes,
     customBackgrounds,
+    learningGoals,
     setMood,
     createTask,
     toggleTask,
@@ -60,6 +63,8 @@ function App() {
     createMoodNote,
     updateMoodNote,
     deleteMoodNote,
+    saveLearningGoal,
+    deleteLearningGoal,
     exportData,
     clearAppData,
     storageError,
@@ -73,16 +78,35 @@ function App() {
   const [activeView, setActiveView] = useState<SidebarPanelId>(initialPanel ?? 'today');
   const [dialOpen] = useState(readDialOpen);
   const [orbOpen, setOrbOpen] = useState(false);
+  const [selectedLearningGoalId, setSelectedLearningGoalId] = useState<string | null>(
+    () => learningGoals[0]?.id ?? null,
+  );
   const sidebarWidth = sidebar.expanded ? sidebar.width : SIDEBAR_COLLAPSED_WIDTH;
   const plannerActive = activeView === 'planner';
   const journalActive = activeView === 'journal';
-  const mainView = plannerActive ? 'planner' : journalActive ? 'journal' : 'scene';
+  const learningActive = activeView === 'learning';
+  const mainView = plannerActive
+    ? 'planner'
+    : journalActive
+      ? 'journal'
+      : learningActive
+        ? 'learning'
+        : 'scene';
   const handlePanelChange = (panel: SidebarPanelId) => {
     setActiveView(panel);
-    if (panel === 'planner' || panel === 'journal') {
+    if (panel === 'planner' || panel === 'journal' || panel === 'learning') {
       setOrbOpen(false);
     }
   };
+
+  useEffect(() => {
+    setSelectedLearningGoalId((current) => {
+      if (current && learningGoals.some((goal) => goal.id === current)) {
+        return current;
+      }
+      return learningGoals[0]?.id ?? null;
+    });
+  }, [learningGoals]);
 
   return (
     <div
@@ -111,15 +135,22 @@ function App() {
         onExportData={exportData}
         onClearData={clearAppData}
         storageError={storageError}
+        learningGoals={learningGoals}
+        selectedLearningGoalId={selectedLearningGoalId}
+        onSelectLearningGoal={setSelectedLearningGoalId}
+        onSaveLearningGoal={saveLearningGoal}
+        onDeleteLearningGoal={deleteLearningGoal}
         onPanelChange={handlePanelChange}
         initialPanel={initialPanel}
       />
 
       <main className={styles.main}>
-        <header className={styles.topbar}>
-          <p className={styles.wordmark}>Lumina-Space</p>
-          <h1 className={styles.headline}>今天感觉怎么样？</h1>
-        </header>
+        {learningActive ? null : (
+          <header className={styles.topbar}>
+            <p className={styles.wordmark}>Lumina-Space</p>
+            <h1 className={styles.headline}>今天感觉怎么样？</h1>
+          </header>
+        )}
 
         {plannerActive ? (
           <PlannerView
@@ -135,6 +166,14 @@ function App() {
             onCreateNote={createMoodNote}
             onUpdateNote={updateMoodNote}
             onDeleteNote={deleteMoodNote}
+          />
+        ) : learningActive ? (
+          <LearningView
+            goals={learningGoals}
+            selectedGoalId={selectedLearningGoalId}
+            onSelectGoal={setSelectedLearningGoalId}
+            onSaveGoal={saveLearningGoal}
+            onDeleteGoal={deleteLearningGoal}
           />
         ) : (
           <>

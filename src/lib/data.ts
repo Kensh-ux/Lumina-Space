@@ -111,6 +111,7 @@ export function exportData(data: AppDataV1, now: Date = new Date()): ExportResul
     focusSessions: data.focusSessions ?? [],
     moodNotes: data.moodNotes ?? [],
     customBackgrounds: data.customBackgrounds ?? {},
+    learningGoals: data.learningGoals ?? [],
   };
   return {
     filename: `lumina-space-${toLocalDateString(now)}.json`,
