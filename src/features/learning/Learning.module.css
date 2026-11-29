@@ -724,6 +724,11 @@
   color: var(--color-text);
 }
 
+.iconAction:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .stageBar {
   height: 3px;
   margin: 10px 0 8px;
