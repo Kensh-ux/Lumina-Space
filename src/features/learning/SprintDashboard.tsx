@@ -52,13 +52,20 @@ function MockTrend({ mocks }: { mocks: readonly SprintMockScore[] }) {
   const width = 340;
   const height = 120;
   const padding = 16;
+  const scores = mocks.map((mock) => mock.score);
+  const lowest = Math.min(...scores);
+  const highest = Math.max(...scores);
+  const spread = Math.max(20, highest - lowest);
+  const lower = Math.max(0, lowest - spread * 0.25);
+  const upper = Math.min(LEARNING_SPRINT_SCORE_MAX, highest + spread * 0.25);
+  const domain = Math.max(1, upper - lower);
   const points = mocks.map((mock, index) => {
     const x =
       mocks.length === 1
         ? width / 2
         : padding + (index / (mocks.length - 1)) * (width - padding * 2);
     const y =
-      height - padding - (mock.score / LEARNING_SPRINT_SCORE_MAX) * (height - padding * 2);
+      height - padding - ((mock.score - lower) / domain) * (height - padding * 2);
     return { mock, x, y };
   });
 
@@ -66,6 +73,7 @@ function MockTrend({ mocks }: { mocks: readonly SprintMockScore[] }) {
     <svg
       className={styles.sprintChart}
       viewBox={`0 0 ${width} ${height}`}
+      preserveAspectRatio="none"
       role="img"
       aria-label="模考分数趋势"
     >

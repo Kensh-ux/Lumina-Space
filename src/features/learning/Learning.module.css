@@ -946,6 +946,10 @@
   transform: translateY(-1px);
 }
 
+.aiToggleLabel {
+  display: inline;
+}
+
 @media (max-width: 1439px) {
   .aiToggle {
     bottom: 18px;
@@ -1096,12 +1100,18 @@
     right: 12px;
     bottom: 74px;
   }
+
+  .aiToggleLabel {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .primaryAction,
   .primaryButton,
-  .secondaryButton,
+  .secondaryButton {
+    transition: none;
+  }
   .goalTab,
   .ringValue,
   .goalTabBar > span,

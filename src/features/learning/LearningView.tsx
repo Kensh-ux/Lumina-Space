@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import ConfirmDialog from '../../lib/ConfirmDialog';
 import { useAudio } from '../../lib/AudioProvider';
 import type { LearningGoal } from '../../lib/types';
@@ -39,6 +39,7 @@ export default function LearningView({
   const [aiOpen, setAiOpen] = useState(
     () => !window.matchMedia('(max-width: 1439px)').matches,
   );
+  const tabsRef = useRef<HTMLElement>(null);
   const { playClick } = useAudio();
 
   useEffect(() => {
@@ -49,6 +50,16 @@ export default function LearningView({
 
   const activeGoal =
     goals.find((goal) => goal.id === selectedGoalId) ?? (goals.length > 0 ? goals[0] : null);
+
+  useEffect(() => {
+    const tabs = tabsRef.current;
+    const active = tabs?.querySelector<HTMLElement>('[data-active="true"]');
+    if (!tabs || !active) {
+      return;
+    }
+    const left = active.offsetLeft - (tabs.clientWidth - active.offsetWidth) / 2;
+    tabs.scrollTo({ left: Math.max(0, left), behavior: 'smooth' });
+  }, [activeGoal?.id]);
 
   const handleSave = (input: LearningGoalInput) => {
     if (editor?.mode === 'edit') {
@@ -116,7 +127,7 @@ export default function LearningView({
         </header>
 
         {goals.length > 0 ? (
-          <nav className={styles.goalTabs} aria-label="任务列表">
+          <nav ref={tabsRef} className={styles.goalTabs} aria-label="任务列表">
             {goals.map((goal) => {
               const progress = getLearningProgress(goal);
               return (
@@ -183,13 +194,14 @@ export default function LearningView({
         <button
           type="button"
           className={styles.aiToggle}
+          aria-label="打开 AI 助手"
           onClick={() => {
             playClick();
             setAiOpen(true);
           }}
         >
           <span aria-hidden="true">✦</span>
-          AI 助手
+          <span className={styles.aiToggleLabel}>AI 助手</span>
         </button>
       ) : null}
 
