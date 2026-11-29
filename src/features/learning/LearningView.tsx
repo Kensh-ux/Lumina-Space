@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import ConfirmDialog from '../../lib/ConfirmDialog';
 import { useAudio } from '../../lib/AudioProvider';
 import type { LearningGoal } from '../../lib/types';
 import AiAssistant from './AiAssistant';
+import FrameworkPicker from './FrameworkPicker';
 import GoalDashboard from './GoalDashboard';
 import GoalEditor from './GoalEditor';
 import {
@@ -16,6 +17,7 @@ import styles from './Learning.module.css';
 interface LearningViewProps {
   goals: readonly LearningGoal[];
   selectedGoalId: string | null;
+  createRequest: number;
   onSelectGoal: (id: string) => void;
   onSaveGoal: (goal: LearningGoal) => void;
   onDeleteGoal: (id: string) => void;
@@ -26,16 +28,24 @@ type EditorState = { mode: 'create' } | { mode: 'edit'; goal: LearningGoal } | n
 export default function LearningView({
   goals,
   selectedGoalId,
+  createRequest,
   onSelectGoal,
   onSaveGoal,
   onDeleteGoal,
 }: LearningViewProps) {
   const [editor, setEditor] = useState<EditorState>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<LearningGoal | null>(null);
   const [aiOpen, setAiOpen] = useState(
     () => !window.matchMedia('(max-width: 1439px)').matches,
   );
   const { playClick } = useAudio();
+
+  useEffect(() => {
+    if (createRequest > 0) {
+      setPickerOpen(true);
+    }
+  }, [createRequest]);
 
   const activeGoal =
     goals.find((goal) => goal.id === selectedGoalId) ?? (goals.length > 0 ? goals[0] : null);
@@ -53,6 +63,17 @@ export default function LearningView({
       }
     }
     setEditor(null);
+  };
+
+  const handleCreateFromFramework = (goal: LearningGoal) => {
+    onSaveGoal(goal);
+    onSelectGoal(goal.id);
+    setPickerOpen(false);
+  };
+
+  const handleCustom = () => {
+    setPickerOpen(false);
+    setEditor({ mode: 'create' });
   };
 
   const confirmDelete = () => {
@@ -86,7 +107,7 @@ export default function LearningView({
               className={styles.primaryAction}
               onClick={() => {
                 playClick();
-                setEditor({ mode: 'create' });
+                setPickerOpen(true);
               }}
             >
               + 新建任务
@@ -136,14 +157,14 @@ export default function LearningView({
               </span>
               <h2 className={styles.emptyTitle}>从一件想认真做的事开始</h2>
               <p className={styles.emptyText}>
-                可以是一门课、一次考试，也可以是一个想学很久的技能。先给它起个名字，再慢慢拆。
+                可以是一门课、一次考试，也可以是一个想学很久的技能。先选一个框架看看完整示例，再慢慢改成自己的。
               </p>
               <button
                 type="button"
                 className={styles.primaryAction}
-                onClick={() => setEditor({ mode: 'create' })}
+                onClick={() => setPickerOpen(true)}
               >
-                新建第一个任务
+                选一个框架开始
               </button>
             </div>
           )}
@@ -170,6 +191,14 @@ export default function LearningView({
           <span aria-hidden="true">✦</span>
           AI 助手
         </button>
+      ) : null}
+
+      {pickerOpen ? (
+        <FrameworkPicker
+          onClose={() => setPickerOpen(false)}
+          onCreate={handleCreateFromFramework}
+          onCustom={handleCustom}
+        />
       ) : null}
 
       {editor ? (

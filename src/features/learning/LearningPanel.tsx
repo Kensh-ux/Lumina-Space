@@ -1,16 +1,16 @@
 import { useRef, useState } from 'react';
-import type { FormEvent } from 'react';
 import ConfirmDialog from '../../lib/ConfirmDialog';
 import { useAudio } from '../../lib/AudioProvider';
-import { LEARNING_GOAL_LIMIT, type LearningGoal } from '../../lib/types';
-import { createLearningGoal, getDaysUntil, getLearningProgress } from './learning';
+import type { LearningGoal } from '../../lib/types';
+import { getLearningKindLabel } from './frameworks';
+import { getDaysUntil, getLearningProgress } from './learning';
 import styles from './LearningPanel.module.css';
 
 interface LearningPanelProps {
   goals: readonly LearningGoal[];
   selectedGoalId: string | null;
   onSelectGoal: (id: string) => void;
-  onSaveGoal: (goal: LearningGoal) => void;
+  onCreateGoal: () => void;
   onDeleteGoal: (id: string) => void;
 }
 
@@ -32,42 +32,12 @@ export default function LearningPanel({
   goals,
   selectedGoalId,
   onSelectGoal,
-  onSaveGoal,
+  onCreateGoal,
   onDeleteGoal,
 }: LearningPanelProps) {
-  const [creating, setCreating] = useState(false);
-  const [title, setTitle] = useState('');
-  const [error, setError] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<LearningGoal | null>(null);
   const createButtonRef = useRef<HTMLButtonElement>(null);
-  const createInputRef = useRef<HTMLInputElement>(null);
   const { playHover, playClick } = useAudio();
-
-  const openCreate = () => {
-    setError('');
-    setTitle('');
-    setCreating(true);
-    requestAnimationFrame(() => createInputRef.current?.focus());
-  };
-
-  const handleCreate = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (goals.length >= LEARNING_GOAL_LIMIT) {
-      setError(`最多保存 ${LEARNING_GOAL_LIMIT} 个任务。`);
-      return;
-    }
-    const goal = createLearningGoal({ title });
-    if (!goal) {
-      setError('给这个任务起一个名字。');
-      return;
-    }
-    playClick();
-    onSaveGoal(goal);
-    onSelectGoal(goal.id);
-    setCreating(false);
-    setTitle('');
-    setError('');
-  };
 
   return (
     <div className={styles.panel}>
@@ -80,56 +50,19 @@ export default function LearningPanel({
           ref={createButtonRef}
           type="button"
           className={styles.createButton}
-          onClick={() => (creating ? setCreating(false) : openCreate())}
+          onClick={onCreateGoal}
           onPointerEnter={playHover}
         >
-          {creating ? '取消' : '+ 新建'}
+          + 新建
         </button>
       </div>
 
-      {creating ? (
-        <form className={styles.createForm} onSubmit={handleCreate}>
-          <input
-            ref={createInputRef}
-            className={styles.input}
-            value={title}
-            maxLength={80}
-            placeholder="例如：考研数学、C 语言"
-            aria-label="新任务名称"
-            onChange={(event) => {
-              setTitle(event.target.value);
-              setError('');
-            }}
-          />
-          <div className={styles.formActions}>
-            <button type="submit" className={styles.primaryButton} onClick={playClick}>
-              创建
-            </button>
-            <button
-              type="button"
-              className={styles.secondaryButton}
-              onClick={() => {
-                setCreating(false);
-                setError('');
-              }}
-            >
-              取消
-            </button>
-          </div>
-          {error ? (
-            <p className={styles.error} role="alert">
-              {error}
-            </p>
-          ) : null}
-        </form>
-      ) : null}
-
-      {goals.length === 0 && !creating ? (
+      {goals.length === 0 ? (
         <div className={styles.empty}>
           <span aria-hidden="true">🌱</span>
           <p>还没有任务。</p>
-          <p>新建一个长期目标，或者让右侧助手帮你搭框架。</p>
-          <button type="button" className={styles.emptyButton} onClick={openCreate}>
+          <p>选一个框架看看完整示例，或者从空白目标开始。</p>
+          <button type="button" className={styles.emptyButton} onClick={onCreateGoal}>
             新建第一个任务
           </button>
         </div>
@@ -151,7 +84,8 @@ export default function LearningPanel({
                 >
                   <span className={styles.goalTitle}>{goal.title}</span>
                   <span className={styles.goalMeta}>
-                    {progress.done}/{progress.total} · {progress.percent}%
+                    {getLearningKindLabel(goal.kind)} · {progress.done}/{progress.total} ·{' '}
+                    {progress.percent}%
                   </span>
                   <span className={styles.bar} aria-hidden="true">
                     <span style={{ width: `${progress.percent}%` }} />
