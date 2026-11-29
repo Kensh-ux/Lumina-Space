@@ -147,6 +147,8 @@ describe('exportData', () => {
         {
           id: 'goal-1',
           title: '考研数学',
+          kind: 'reading',
+          reading: { totalPages: 178, currentPage: 12, notes: [] },
           stages: [],
           createdAt: NOW.toISOString(),
           updatedAt: NOW.toISOString(),
@@ -168,6 +170,8 @@ describe('exportData', () => {
     expect(parsed.customBackgrounds).toEqual({ positive: 'data:image/jpeg;base64,AAAA' });
     expect(parsed.learningGoals).toHaveLength(1);
     expect(parsed.learningGoals[0].title).toBe('考研数学');
+    expect(parsed.learningGoals[0].kind).toBe('reading');
+    expect(parsed.learningGoals[0].reading).toEqual({ totalPages: 178, currentPage: 12, notes: [] });
     expect(parsed.backup).toBeUndefined();
   });
 

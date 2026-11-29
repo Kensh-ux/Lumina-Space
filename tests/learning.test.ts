@@ -2,22 +2,36 @@ import { describe, expect, it } from 'vitest';
 import {
   addLearningItem,
   addLearningStage,
+  addReadingNote,
+  addSprintMockScore,
   applyLearningPlan,
+  canDeleteLearningStage,
   createLearningGoal,
+  createReadingState,
+  createSprintState,
   deleteLearningItem,
   deleteLearningStage,
+  deleteReadingNote,
+  deleteSprintMockScore,
   getDaysUntil,
   getLearningProgress,
   getNextLearningItems,
+  getReadingProgress,
   getRecentCompletionCounts,
+  getReviewLearningItems,
+  getSprintSummary,
   getStageProgress,
   getVisibleGoals,
+  isLearningItemDueForReview,
+  markLearningItemReviewed,
   renameLearningItem,
   renameLearningStage,
+  setSprintTargetScore,
   toggleLearningItem,
   updateLearningGoal,
+  updateReadingPage,
 } from '../src/features/learning/learning';
-import type { LearningGoal } from '../src/lib/types';
+import { normalizeLearningGoal, type LearningGoal } from '../src/lib/types';
 
 const NOW = new Date('2026-11-29T08:00:00.000Z');
 
@@ -224,5 +238,229 @@ describe('learning goals', () => {
   it('only exposes the goal limit', () => {
     const goals = Array.from({ length: 60 }, () => makeGoal());
     expect(getVisibleGoals(goals)).toHaveLength(50);
+  });
+});
+
+describe('learning goal kinds', () => {
+  it('defaults new goals to custom and keeps the kind when editing', () => {
+    const goal = makeGoal();
+    expect(goal.kind).toBe('custom');
+    expect(goal.reading).toBeUndefined();
+    expect(goal.sprint).toBeUndefined();
+    expect(updateLearningGoal(goal, { title: '改名' }, NOW).kind).toBe('custom');
+  });
+
+  it('normalizes legacy goals to custom and drops invalid kind state', () => {
+    const legacy = normalizeLearningGoal({
+      id: 'goal-legacy',
+      title: '旧目标',
+      stages: [],
+      createdAt: NOW.toISOString(),
+      updatedAt: NOW.toISOString(),
+    });
+    expect(legacy?.kind).toBe('custom');
+    expect(legacy?.reading).toBeUndefined();
+    expect(legacy?.sprint).toBeUndefined();
+
+    const cleaned = normalizeLearningGoal({
+      id: 'goal-cleaned',
+      title: '坏数据',
+      kind: 'unknown',
+      stages: [],
+      createdAt: NOW.toISOString(),
+      updatedAt: NOW.toISOString(),
+      reading: { totalPages: -1, currentPage: 5, notes: [] },
+      sprint: { targetScore: 1200, mockScores: [{ id: 'm', score: 2000, date: 'bad' }] },
+    });
+    expect(cleaned?.kind).toBe('custom');
+    expect(cleaned?.reading).toBeUndefined();
+    expect(cleaned?.sprint).toEqual({ targetScore: null, mockScores: [] });
+
+    const withItem = normalizeLearningGoal({
+      id: 'goal-item',
+      title: '复习',
+      kind: 'reading',
+      stages: [
+        {
+          id: 'stage',
+          title: '阶段',
+          items: [
+            {
+              id: 'item',
+              title: '任务',
+              done: true,
+              completedAt: NOW.toISOString(),
+              createdAt: NOW.toISOString(),
+              reviewedAt: 'not-a-date',
+            },
+          ],
+        },
+      ],
+      createdAt: NOW.toISOString(),
+      updatedAt: NOW.toISOString(),
+    });
+    expect(withItem?.stages[0].items[0].reviewedAt).toBeNull();
+    expect(withItem?.kind).toBe('reading');
+  });
+
+  it('marks completed items reviewed and reopens them after the interval', () => {
+    let goal = addLearningStage(makeGoal(), '阶段', NOW);
+    const stageId = goal.stages[0].id;
+    goal = addItem(goal, stageId, '任务');
+    const itemId = goal.stages[0].items[0].id;
+    expect(goal.stages[0].items[0].reviewedAt).toBeNull();
+
+    goal = toggleLearningItem(goal, stageId, itemId, NOW);
+    expect(goal.stages[0].items[0].reviewedAt).toBeNull();
+    expect(isLearningItemDueForReview(goal.stages[0].items[0], NOW)).toBe(true);
+    expect(isLearningItemDueForReview(goal.stages[0].items[0], NOW, 3)).toBe(true);
+
+    goal = markLearningItemReviewed(goal, stageId, itemId, NOW);
+    expect(goal.stages[0].items[0].reviewedAt).toBe(NOW.toISOString());
+    expect(isLearningItemDueForReview(goal.stages[0].items[0], NOW)).toBe(false);
+    expect(isLearningItemDueForReview(goal.stages[0].items[0], new Date('2026-12-05T08:00:00.000Z'))).toBe(false);
+    expect(isLearningItemDueForReview(goal.stages[0].items[0], new Date('2026-12-08T08:00:00.000Z'))).toBe(true);
+
+    goal = toggleLearningItem(goal, stageId, itemId, NOW);
+    expect(goal.stages[0].items[0].reviewedAt).toBeNull();
+    expect(markLearningItemReviewed(goal, stageId, itemId, NOW)).toBe(goal);
+  });
+
+  it('returns due completed items in completion order, up to the limit', () => {
+    let goal = addLearningStage(makeGoal(), '阶段', NOW);
+    const stageId = goal.stages[0].id;
+    goal = addItem(goal, stageId, '一');
+    goal = addItem(goal, stageId, '二');
+    goal = addItem(goal, stageId, '三');
+    goal = toggleLearningItem(goal, stageId, goal.stages[0].items[0].id, new Date('2026-11-27T08:00:00.000Z'));
+    goal = toggleLearningItem(goal, stageId, goal.stages[0].items[1].id, new Date('2026-11-25T08:00:00.000Z'));
+    goal = toggleLearningItem(goal, stageId, goal.stages[0].items[2].id, new Date('2026-11-26T08:00:00.000Z'));
+
+    const queue = getReviewLearningItems(goal, 2, NOW);
+    expect(queue.map((entry) => entry.item.title)).toEqual(['二', '三']);
+    expect(queue[0].stageTitle).toBe('阶段');
+
+    const reviewed = markLearningItemReviewed(goal, stageId, goal.stages[0].items[1].id, NOW);
+    expect(getReviewLearningItems(reviewed, 5, NOW).map((entry) => entry.item.title)).toEqual(['三', '一']);
+  });
+
+  it('requires exam goals to keep at least two stages', () => {
+    const exam = createLearningGoal({ title: '408 考研', kind: 'exam' }, NOW);
+    if (!exam) {
+      throw new Error('exam goal should be created');
+    }
+    let goal = addLearningStage(exam, '政治', NOW);
+    goal = addLearningStage(goal, '英语', NOW);
+    goal = addLearningStage(goal, '数学', NOW);
+    expect(canDeleteLearningStage(goal)).toBe(true);
+
+    const thirdId = goal.stages[2].id;
+    goal = deleteLearningStage(goal, thirdId, NOW);
+    expect(goal.stages).toHaveLength(2);
+    expect(canDeleteLearningStage(goal)).toBe(false);
+    const blocked = deleteLearningStage(goal, goal.stages[0].id, NOW);
+    expect(blocked).toBe(goal);
+
+    let custom = addLearningStage(makeGoal(), '唯一阶段', NOW);
+    custom = deleteLearningStage(custom, custom.stages[0].id, NOW);
+    expect(custom.stages).toHaveLength(0);
+  });
+
+  it('tracks reading pages and notes inside the book bounds', () => {
+    const base = createLearningGoal({ title: '地下室手记', kind: 'reading' }, NOW);
+    const reading = createReadingState(178);
+    if (!base || !reading) {
+      throw new Error('reading goal should be created');
+    }
+    let goal: LearningGoal = { ...base, reading };
+
+    goal = updateReadingPage(goal, 500, NOW);
+    expect(goal.reading?.currentPage).toBe(178);
+    goal = updateReadingPage(goal, -3, NOW);
+    expect(goal.reading?.currentPage).toBe(0);
+    goal = updateReadingPage(goal, 40, NOW);
+    expect(goal.reading?.currentPage).toBe(40);
+    expect(getReadingProgress(goal)).toMatchObject({
+      currentPage: 40,
+      totalPages: 178,
+      percent: 22,
+      remainingPages: 138,
+    });
+    expect(getReadingProgress(makeGoal())).toBeNull();
+    expect(updateReadingPage(goal, Number.NaN, NOW)).toBe(goal);
+    expect(updateReadingPage(makeGoal(), 10, NOW).reading).toBeUndefined();
+
+    goal = addReadingNote(goal, '  第一章很好  ', 999, NOW);
+    expect(goal.reading?.notes.at(-1)).toMatchObject({ text: '第一章很好', page: 178 });
+    const noteId = goal.reading!.notes.at(-1)!.id;
+    goal = addReadingNote(goal, '   ', 3, NOW);
+    goal = addReadingNote(goal, '无页码', null, NOW);
+    expect(goal.reading?.notes.at(-1)?.page).toBeNull();
+    goal = deleteReadingNote(goal, noteId, NOW);
+    expect(goal.reading?.notes).toHaveLength(1);
+  });
+
+  it('caps reading notes at two hundred', () => {
+    const base = createLearningGoal({ title: '书', kind: 'reading' }, NOW);
+    const reading = createReadingState(10);
+    if (!base || !reading) {
+      throw new Error('reading goal should be created');
+    }
+    let goal: LearningGoal = { ...base, reading };
+    for (let index = 0; index < 200; index += 1) {
+      goal = addReadingNote(goal, `批注 ${index}`, null, NOW);
+    }
+    expect(goal.reading?.notes).toHaveLength(200);
+    expect(addReadingNote(goal, '第 201 条', null, NOW)).toBe(goal);
+    expect(deleteReadingNote(goal, 'missing', NOW)).toBe(goal);
+  });
+
+  it('records sprint mock scores and target scores', () => {
+    const base = createLearningGoal({ title: '四级冲刺', kind: 'sprint' }, NOW);
+    if (!base) {
+      throw new Error('sprint goal should be created');
+    }
+    let goal: LearningGoal = { ...base, sprint: createSprintState(500) };
+    goal = addSprintMockScore(goal, 470, '2026-11-20', NOW);
+    expect(goal.sprint?.mockScores[0]).toMatchObject({ score: 470, date: '2026-11-20' });
+    const mockId = goal.sprint!.mockScores[0].id;
+    expect(addSprintMockScore(goal, 1200, '2026-11-21', NOW)).toBe(goal);
+    expect(addSprintMockScore(goal, 88.5, '2026-11-21', NOW)).toBe(goal);
+    expect(addSprintMockScore(goal, 100, '2026-13-01', NOW)).toBe(goal);
+    const custom = makeGoal();
+    expect(addSprintMockScore(custom, 100, '2026-11-21', NOW)).toBe(custom);
+
+    expect(getSprintSummary(goal)).toMatchObject({
+      targetScore: 500,
+      latestScore: 470,
+      mockCount: 1,
+    });
+    expect(getSprintSummary(makeGoal())).toBeNull();
+    goal = setSprintTargetScore(goal, 550, NOW);
+    expect(goal.sprint?.targetScore).toBe(550);
+    goal = setSprintTargetScore(goal, null, NOW);
+    expect(goal.sprint?.targetScore).toBeNull();
+    goal = deleteSprintMockScore(goal, mockId, NOW);
+    expect(goal.sprint?.mockScores).toHaveLength(0);
+    expect(deleteSprintMockScore(goal, 'missing', NOW)).toBe(goal);
+  });
+
+  it('keeps kind-specific state when a plan is applied', () => {
+    const reading = createReadingState(178);
+    const sprint = createSprintState(500);
+    const base = createLearningGoal({ title: '混合目标', kind: 'exam' }, NOW);
+    if (!reading || !sprint || !base) {
+      throw new Error('goal state should be created');
+    }
+    const goal: LearningGoal = { ...base, reading, sprint };
+    const next = applyLearningPlan(
+      goal,
+      { summary: '', stages: [{ title: '新阶段', items: ['A'] }] },
+      'replace',
+      NOW,
+    );
+    expect(next.kind).toBe('exam');
+    expect(next.reading).toEqual(reading);
+    expect(next.sprint).toEqual(sprint);
   });
 });

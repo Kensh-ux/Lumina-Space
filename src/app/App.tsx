@@ -78,6 +78,7 @@ function App() {
   const [activeView, setActiveView] = useState<SidebarPanelId>(initialPanel ?? 'today');
   const [dialOpen] = useState(readDialOpen);
   const [orbOpen, setOrbOpen] = useState(false);
+  const [learningCreateRequest, setLearningCreateRequest] = useState(0);
   const [selectedLearningGoalId, setSelectedLearningGoalId] = useState<string | null>(
     () => learningGoals[0]?.id ?? null,
   );
@@ -97,6 +98,11 @@ function App() {
     if (panel === 'planner' || panel === 'journal' || panel === 'learning') {
       setOrbOpen(false);
     }
+  };
+  const requestLearningCreate = () => {
+    setActiveView('learning');
+    setOrbOpen(false);
+    setLearningCreateRequest((value) => value + 1);
   };
 
   useEffect(() => {
@@ -138,7 +144,7 @@ function App() {
         learningGoals={learningGoals}
         selectedLearningGoalId={selectedLearningGoalId}
         onSelectLearningGoal={setSelectedLearningGoalId}
-        onSaveLearningGoal={saveLearningGoal}
+        onCreateLearningGoal={requestLearningCreate}
         onDeleteLearningGoal={deleteLearningGoal}
         onPanelChange={handlePanelChange}
         initialPanel={initialPanel}
@@ -171,6 +177,7 @@ function App() {
           <LearningView
             goals={learningGoals}
             selectedGoalId={selectedLearningGoalId}
+            createRequest={learningCreateRequest}
             onSelectGoal={setSelectedLearningGoalId}
             onSaveGoal={saveLearningGoal}
             onDeleteGoal={deleteLearningGoal}

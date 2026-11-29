@@ -54,6 +54,8 @@ export interface LearningItem {
   done: boolean;
   completedAt: string | null;
   createdAt: string;
+  /** 最近一次「已复习」时间；从未复习过为 null / 缺省。 */
+  reviewedAt?: string | null;
 }
 
 export interface LearningStage {
@@ -62,12 +64,65 @@ export interface LearningStage {
   items: LearningItem[];
 }
 
+export type LearningGoalKind =
+  | 'exam'
+  | 'skill'
+  | 'reading'
+  | 'sprint'
+  | 'course'
+  | 'custom';
+
+export const LEARNING_GOAL_KINDS: readonly LearningGoalKind[] = [
+  'exam',
+  'skill',
+  'reading',
+  'sprint',
+  'course',
+  'custom',
+];
+
+export const LEARNING_EXAM_MIN_STAGES = 2;
+export const LEARNING_REVIEW_INTERVAL_DAYS = 7;
+export const LEARNING_READING_PAGE_MAX = 10000;
+export const LEARNING_READING_NOTE_LIMIT = 200;
+export const LEARNING_READING_NOTE_MAX_LENGTH = 500;
+export const LEARNING_SPRINT_MOCK_LIMIT = 50;
+export const LEARNING_SPRINT_SCORE_MAX = 1000;
+
+export interface ReadingNote {
+  id: string;
+  text: string;
+  page?: number | null;
+  createdAt: string;
+}
+
+export interface ReadingState {
+  totalPages: number;
+  currentPage: number;
+  notes: ReadingNote[];
+}
+
+export interface SprintMockScore {
+  id: string;
+  score: number;
+  /** YYYY-MM-DD（本地日期）。 */
+  date: string;
+}
+
+export interface SprintState {
+  targetScore: number | null;
+  mockScores: SprintMockScore[];
+}
+
 export interface LearningGoal {
   id: string;
   title: string;
   description?: string;
   targetDate?: string | null;
+  kind: LearningGoalKind;
   stages: LearningStage[];
+  reading?: ReadingState;
+  sprint?: SprintState;
   createdAt: string;
   updatedAt: string;
 }
@@ -243,6 +298,10 @@ export function normalizeLearningItem(value: unknown): LearningItem | null {
         ? item.completedAt
         : null,
     createdAt: item.createdAt,
+    reviewedAt:
+      typeof item.reviewedAt === 'string' && !Number.isNaN(Date.parse(item.reviewedAt))
+        ? item.reviewedAt
+        : null,
   };
 }
 
@@ -279,6 +338,138 @@ export function normalizeLearningStage(value: unknown): LearningStage | null {
   };
 }
 
+export function isLearningGoalKind(value: unknown): value is LearningGoalKind {
+  return (
+    typeof value === 'string' &&
+    (LEARNING_GOAL_KINDS as readonly string[]).includes(value)
+  );
+}
+
+function normalizeReadingNote(value: unknown, totalPages: number): ReadingNote | null {
+  if (typeof value !== 'object' || value === null) {
+    return null;
+  }
+  const note = value as Record<string, unknown>;
+  if (typeof note.id !== 'string' || note.id.length === 0) {
+    return null;
+  }
+  if (typeof note.text !== 'string') {
+    return null;
+  }
+  const text = trimToLength(note.text, LEARNING_READING_NOTE_MAX_LENGTH);
+  if (text.length === 0) {
+    return null;
+  }
+  if (typeof note.createdAt !== 'string' || Number.isNaN(Date.parse(note.createdAt))) {
+    return null;
+  }
+  return {
+    id: note.id,
+    text,
+    page:
+      typeof note.page === 'number' &&
+      Number.isInteger(note.page) &&
+      note.page >= 0 &&
+      note.page <= totalPages
+        ? note.page
+        : null,
+    createdAt: note.createdAt,
+  };
+}
+
+function normalizeReadingState(value: unknown): ReadingState | null {
+  if (typeof value !== 'object' || value === null) {
+    return null;
+  }
+  const reading = value as Record<string, unknown>;
+  if (
+    typeof reading.totalPages !== 'number' ||
+    !Number.isInteger(reading.totalPages) ||
+    reading.totalPages < 1 ||
+    reading.totalPages > LEARNING_READING_PAGE_MAX
+  ) {
+    return null;
+  }
+  if (
+    typeof reading.currentPage !== 'number' ||
+    !Number.isInteger(reading.currentPage) ||
+    reading.currentPage < 0 ||
+    reading.currentPage > reading.totalPages
+  ) {
+    return null;
+  }
+  const totalPages = reading.totalPages;
+  const notes: ReadingNote[] = [];
+  const seenNoteIds = new Set<string>();
+  if (Array.isArray(reading.notes)) {
+    for (const entry of reading.notes) {
+      const note = normalizeReadingNote(entry, totalPages);
+      if (note && !seenNoteIds.has(note.id)) {
+        seenNoteIds.add(note.id);
+        notes.push(note);
+      }
+    }
+  }
+  return {
+    totalPages,
+    currentPage: reading.currentPage,
+    notes: notes.slice(0, LEARNING_READING_NOTE_LIMIT),
+  };
+}
+
+function normalizeSprintMockScore(value: unknown): SprintMockScore | null {
+  if (typeof value !== 'object' || value === null) {
+    return null;
+  }
+  const mock = value as Record<string, unknown>;
+  if (typeof mock.id !== 'string' || mock.id.length === 0) {
+    return null;
+  }
+  if (
+    typeof mock.score !== 'number' ||
+    !Number.isFinite(mock.score) ||
+    mock.score < 0 ||
+    mock.score > LEARNING_SPRINT_SCORE_MAX
+  ) {
+    return null;
+  }
+  if (!isValidDueDate(mock.date)) {
+    return null;
+  }
+  return { id: mock.id, score: Math.round(mock.score), date: mock.date };
+}
+
+function normalizeSprintState(value: unknown): SprintState | null {
+  if (typeof value !== 'object' || value === null) {
+    return null;
+  }
+  const sprint = value as Record<string, unknown>;
+  let targetScore: number | null = null;
+  if (
+    typeof sprint.targetScore === 'number' &&
+    Number.isFinite(sprint.targetScore) &&
+    sprint.targetScore >= 0 &&
+    sprint.targetScore <= LEARNING_SPRINT_SCORE_MAX
+  ) {
+    targetScore = Math.round(sprint.targetScore);
+  }
+  const mockScores: SprintMockScore[] = [];
+  const seenMockIds = new Set<string>();
+  if (Array.isArray(sprint.mockScores)) {
+    for (const entry of sprint.mockScores) {
+      const mock = normalizeSprintMockScore(entry);
+      if (mock && !seenMockIds.has(mock.id)) {
+        seenMockIds.add(mock.id);
+        mockScores.push(mock);
+      }
+    }
+  }
+  return {
+    targetScore,
+    mockScores: mockScores.slice(0, LEARNING_SPRINT_MOCK_LIMIT),
+  };
+}
+
 export function normalizeLearningGoal(value: unknown): LearningGoal | null {
   if (typeof value !== 'object' || value === null) {
     return null;
@@ -311,6 +502,7 @@ export function normalizeLearningGoal(value: unknown): LearningGoal | null {
   const normalized: LearningGoal = {
     id: goal.id,
     title,
+    kind: isLearningGoalKind(goal.kind) ? goal.kind : 'custom',
     stages: stages.slice(0, LEARNING_STAGE_LIMIT),
     createdAt: goal.createdAt,
     updatedAt:
@@ -328,6 +520,14 @@ export function normalizeLearningGoal(value: unknown): LearningGoal | null {
     normalized.targetDate = null;
   } else if (isValidDueDate(goal.targetDate)) {
     normalized.targetDate = goal.targetDate;
+  }
+  const reading = normalizeReadingState(goal.reading);
+  if (reading) {
+    normalized.reading = reading;
+  }
+  const sprint = normalizeSprintState(goal.sprint);
+  if (sprint) {
+    normalized.sprint = sprint;
   }
   return normalized;
 }

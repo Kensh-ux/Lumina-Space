@@ -1,11 +1,16 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import ConfirmDialog from '../../lib/ConfirmDialog';
 import { useAudio } from '../../lib/AudioProvider';
-import { LEARNING_STAGE_LIMIT, type LearningGoal } from '../../lib/types';
+import {
+  LEARNING_STAGE_LIMIT,
+  type LearningGoal,
+  type LearningStage,
+} from '../../lib/types';
 import {
   addLearningItem,
   addLearningStage,
+  canDeleteLearningStage,
   deleteLearningItem,
   deleteLearningStage,
   renameLearningItem,
@@ -17,6 +22,8 @@ import styles from './Learning.module.css';
 interface LearningStagesProps {
   goal: LearningGoal;
   onSaveGoal: (goal: LearningGoal) => void;
+  stageId?: string;
+  stageLabel?: string;
 }
 
 interface RenameItemState {
@@ -35,7 +42,27 @@ function percentOf(done: number, total: number): number {
   return total === 0 ? 0 : Math.round((done / total) * 100);
 }
 
-export default function LearningStages({ goal, onSaveGoal }: LearningStagesProps) {
+export function getVisibleLearningStages(
+  goal: LearningGoal,
+  stageId?: string,
+): LearningStage[] {
+  if (stageId === undefined) {
+    return goal.stages;
+  }
+  const stage = goal.stages.find((entry) => entry.id === stageId);
+  return stage ? [stage] : [];
+}
+
+export default function LearningStages({
+  goal,
+  onSaveGoal,
+  stageId,
+  stageLabel,
+}: LearningStagesProps) {
+  const idPrefix = useId();
+  const isFiltered = stageId !== undefined;
+  const visibleStages = getVisibleLearningStages(goal, stageId);
+  const canDeleteStage = canDeleteLearningStage(goal);
   const [addingStage, setAddingStage] = useState(false);
   const [stageDraft, setStageDraft] = useState('');
   const [renamingStageId, setRenamingStageId] = useState<string | null>(null);
@@ -92,32 +119,48 @@ export default function LearningStages({ goal, onSaveGoal }: LearningStagesProps
   };
 
   return (
-    <section className={styles.stagesSection} aria-label="学习阶段">
+    <section
+      className={styles.stagesSection}
+      aria-label={isFiltered ? '阶段内容' : '学习阶段'}
+    >
       <div className={styles.sectionHeading}>
         <div>
-          <h2 className={styles.sectionTitle}>学习框架</h2>
+          <h2 className={styles.sectionTitle}>
+            {isFiltered ? (stageLabel ?? '科目内容') : '学习框架'}
+          </h2>
           <p className={styles.sectionHint}>
-            阶段 {goal.stages.length} 个 · 按顺序勾选，进度会自动更新
+            {isFiltered
+              ? '勾选条目，进度会自动更新'
+              : `阶段 ${goal.stages.length} 个 · 按顺序勾选，进度会自动更新`}
           </p>
         </div>
-        <button
-          type="button"
-          className={styles.smallAction}
-          onClick={() => setAddingStage((open) => !open)}
-          disabled={goal.stages.length >= LEARNING_STAGE_LIMIT}
-        >
-          + 添加阶段
-        </button>
+        {!isFiltered ? (
+          <button
+            type="button"
+            className={styles.smallAction}
+            onClick={() => setAddingStage((open) => !open)}
+            disabled={goal.stages.length >= LEARNING_STAGE_LIMIT}
+          >
+            + 添加阶段
+          </button>
+        ) : null}
       </div>
 
-      {goal.stages.length === 0 ? (
+      {isFiltered && visibleStages.length === 0 ? (
+        <div className={styles.stageEmpty}>
+          <p>这个阶段不存在，可能已经被删除。</p>
+        </div>
+      ) : null}
+
+      {!isFiltered && goal.stages.length === 0 ? (
         <div className={styles.stageEmpty}>
           <p>还没有阶段。可以手动添加，也可以让右侧助手按目标生成一份框架。</p>
         </div>
       ) : null}
 
       <div className={styles.stageList}>
-        {goal.stages.map((stage, index) => {
+        {visibleStages.map((stage) => {
+          const index = goal.stages.indexOf(stage);
           const done = stage.items.filter((item) => item.done).length;
           const total = stage.items.length;
           const percent = percentOf(done, total);
@@ -177,7 +220,10 @@ export default function LearningStages({ goal, onSaveGoal }: LearningStagesProps
                   <button
                     type="button"
                     className={styles.iconAction}
-                    title="删除阶段"
+                    disabled={!canDeleteStage}
+                    title={
+                      canDeleteStage ? '删除阶段' : '多科目目标至少保留 2 个科目'
+                    }
                     aria-label={`删除阶段 ${stage.title}`}
                     onClick={() =>
                       setConfirmTarget({ kind: 'stage', stageId: stage.id, title: stage.title })
@@ -208,7 +254,7 @@ export default function LearningStages({ goal, onSaveGoal }: LearningStagesProps
                 {stage.items.map((item) => (
                   <li key={item.id} className={styles.itemRow} data-done={item.done}>
                     <input
-                      id={`learning-item-${item.id}`}
+                      id={`learning-item-${idPrefix}-${item.id}`}
                       type="checkbox"
                       className={styles.checkbox}
                       checked={item.done}
@@ -242,7 +288,10 @@ export default function LearningStages({ goal, onSaveGoal }: LearningStagesProps
                         </button>
                       </form>
                     ) : (
-                      <label htmlFor={`learning-item-${item.id}`} className={styles.itemLabel}>
+                      <label
+                        htmlFor={`learning-item-${idPrefix}-${item.id}`}
+                        className={styles.itemLabel}
+                      >
                         {item.title}
                       </label>
                     )}
@@ -312,7 +361,7 @@ export default function LearningStages({ goal, onSaveGoal }: LearningStagesProps
         })}
       </div>
 
-      {addingStage ? (
+      {!isFiltered && addingStage ? (
         <form className={styles.addStageForm} onSubmit={submitStage}>
           <input
             className={styles.inlineInput}

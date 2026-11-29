@@ -1,15 +1,28 @@
 import { toLocalDateString } from '../../lib/date';
 import {
+  LEARNING_EXAM_MIN_STAGES,
   LEARNING_GOAL_DESCRIPTION_MAX_LENGTH,
   LEARNING_GOAL_LIMIT,
   LEARNING_GOAL_TITLE_MAX_LENGTH,
   LEARNING_ITEM_LIMIT,
   LEARNING_ITEM_TITLE_MAX_LENGTH,
+  LEARNING_READING_NOTE_LIMIT,
+  LEARNING_READING_NOTE_MAX_LENGTH,
+  LEARNING_READING_PAGE_MAX,
+  LEARNING_REVIEW_INTERVAL_DAYS,
+  LEARNING_SPRINT_MOCK_LIMIT,
+  LEARNING_SPRINT_SCORE_MAX,
   LEARNING_STAGE_LIMIT,
   LEARNING_STAGE_TITLE_MAX_LENGTH,
+  isValidDueDate,
   type LearningGoal,
+  type LearningGoalKind,
   type LearningItem,
   type LearningStage,
+  type ReadingNote,
+  type ReadingState,
+  type SprintMockScore,
+  type SprintState,
 } from '../../lib/types';
 
 let idCounter = 0;
@@ -30,6 +43,7 @@ export interface LearningGoalInput {
   title: string;
   description?: string;
   targetDate?: string | null;
+  kind?: LearningGoalKind;
 }
 
 export interface LearningProgress {
@@ -79,6 +93,7 @@ export function createLearningGoal(
   const goal: LearningGoal = {
     id: createId('goal'),
     title,
+    kind: input.kind ?? 'custom',
     stages: [],
     createdAt: timestamp,
     updatedAt: timestamp,
@@ -176,6 +191,9 @@ export function deleteLearningStage(
   stageId: string,
   now: Date = new Date(),
 ): LearningGoal {
+  if (goal.kind === 'exam' && goal.stages.length <= LEARNING_EXAM_MIN_STAGES) {
+    return goal;
+  }
   return withStages(
     goal,
     goal.stages.filter((stage) => stage.id !== stageId),
@@ -207,6 +225,7 @@ export function addLearningItem(
           title: trimmed,
           done: false,
           completedAt: null,
+          reviewedAt: null,
           createdAt: timestamp,
         },
       ],
@@ -259,6 +278,7 @@ export function toggleLearningItem(
               ...item,
               done,
               completedAt: done ? timestamp : null,
+              reviewedAt: null,
             };
           }),
         }
@@ -364,6 +384,291 @@ export function getDaysUntil(targetDate: string | null | undefined, now: Date = 
   return Math.round((target - today) / 86400000);
 }
 
+export function isLearningItemDueForReview(
+  item: LearningItem,
+  now: Date = new Date(),
+  intervalDays: number = LEARNING_REVIEW_INTERVAL_DAYS,
+): boolean {
+  if (!item.done) {
+    return false;
+  }
+  if (!item.reviewedAt) {
+    return true;
+  }
+  const reviewedAt = Date.parse(item.reviewedAt);
+  if (Number.isNaN(reviewedAt)) {
+    return true;
+  }
+  const interval = Math.max(0, intervalDays) * 86400000;
+  return now.getTime() - reviewedAt >= interval;
+}
+
+export function getReviewLearningItems(
+  goal: LearningGoal,
+  limit = 5,
+  now: Date = new Date(),
+): NextLearningItem[] {
+  const due: NextLearningItem[] = [];
+  for (const stage of goal.stages) {
+    for (const item of stage.items) {
+      if (isLearningItemDueForReview(item, now)) {
+        due.push({ stageId: stage.id, stageTitle: stage.title, item });
+      }
+    }
+  }
+  due.sort((left, right) => {
+    const leftTime = left.item.completedAt ? Date.parse(left.item.completedAt) : 0;
+    const rightTime = right.item.completedAt ? Date.parse(right.item.completedAt) : 0;
+    return leftTime - rightTime;
+  });
+  const safeLimit = Math.max(0, Math.round(limit));
+  return due.slice(0, safeLimit);
+}
+
+export function markLearningItemReviewed(
+  goal: LearningGoal,
+  stageId: string,
+  itemId: string,
+  now: Date = new Date(),
+): LearningGoal {
+  const targetStage = goal.stages.find((stage) => stage.id === stageId);
+  const targetItem = targetStage?.items.find((item) => item.id === itemId);
+  if (!targetStage || !targetItem || !targetItem.done) {
+    return goal;
+  }
+  const timestamp = now.toISOString();
+  const stages = goal.stages.map((stage) =>
+    stage.id === stageId
+      ? {
+          ...stage,
+          items: stage.items.map((item) =>
+            item.id === itemId ? { ...item, reviewedAt: timestamp } : item,
+          ),
+        }
+      : stage,
+  );
+  return withStages(goal, stages, now);
+}
+
+export function canDeleteLearningStage(goal: LearningGoal): boolean {
+  return goal.kind !== 'exam' || goal.stages.length > LEARNING_EXAM_MIN_STAGES;
+}
+
+export interface LearningReadingProgress {
+  totalPages: number;
+  currentPage: number;
+  percent: number;
+  remainingPages: number;
+}
+
+export function createReadingState(totalPages: number): ReadingState | null {
+  if (!Number.isFinite(totalPages)) {
+    return null;
+  }
+  const total = Math.round(totalPages);
+  if (total < 1 || total > LEARNING_READING_PAGE_MAX) {
+    return null;
+  }
+  return { totalPages: total, currentPage: 0, notes: [] };
+}
+
+export function getReadingProgress(goal: LearningGoal): LearningReadingProgress | null {
+  const reading = goal.reading;
+  if (!reading || reading.totalPages < 1) {
+    return null;
+  }
+  const percent = Math.round((reading.currentPage / reading.totalPages) * 100);
+  return {
+    totalPages: reading.totalPages,
+    currentPage: reading.currentPage,
+    percent: Math.min(100, Math.max(0, percent)),
+    remainingPages: Math.max(0, reading.totalPages - reading.currentPage),
+  };
+}
+
+export function updateReadingPage(
+  goal: LearningGoal,
+  page: number,
+  now: Date = new Date(),
+): LearningGoal {
+  const reading = goal.reading;
+  if (!reading || !Number.isFinite(page)) {
+    return goal;
+  }
+  const currentPage = Math.max(0, Math.min(reading.totalPages, Math.round(page)));
+  return {
+    ...goal,
+    reading: { ...reading, currentPage },
+    updatedAt: now.toISOString(),
+  };
+}
+
+export function addReadingNote(
+  goal: LearningGoal,
+  text: string,
+  page: number | null = null,
+  now: Date = new Date(),
+): LearningGoal {
+  const reading = goal.reading;
+  if (!reading || reading.notes.length >= LEARNING_READING_NOTE_LIMIT) {
+    return goal;
+  }
+  const noteText = trimToLength(text, LEARNING_READING_NOTE_MAX_LENGTH);
+  if (noteText.length === 0) {
+    return goal;
+  }
+  let notePage: number | null = null;
+  if (page !== null && Number.isFinite(page)) {
+    notePage = Math.max(0, Math.min(reading.totalPages, Math.round(page)));
+  }
+  const note: ReadingNote = {
+    id: createId('note'),
+    text: noteText,
+    page: notePage,
+    createdAt: now.toISOString(),
+  };
+  return {
+    ...goal,
+    reading: { ...reading, notes: [...reading.notes, note] },
+    updatedAt: now.toISOString(),
+  };
+}
+
+export function deleteReadingNote(
+  goal: LearningGoal,
+  noteId: string,
+  now: Date = new Date(),
+): LearningGoal {
+  const reading = goal.reading;
+  if (!reading || !reading.notes.some((note) => note.id === noteId)) {
+    return goal;
+  }
+  return {
+    ...goal,
+    reading: {
+      ...reading,
+      notes: reading.notes.filter((note) => note.id !== noteId),
+    },
+    updatedAt: now.toISOString(),
+  };
+}
+
+export interface LearningSprintSummary {
+  targetScore: number | null;
+  latestScore: number | null;
+  bestScore: number | null;
+  averageScore: number | null;
+  mockCount: number;
+  /** 最近一次模考与目标分的差距（目标 - 最近），缺数据时为 null。 */
+  gap: number | null;
+}
+
+function clampSprintScore(value: number | null | undefined): number | null {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return null;
+  }
+  return Math.max(0, Math.min(LEARNING_SPRINT_SCORE_MAX, Math.round(value)));
+}
+
+export function createSprintState(targetScore: number | null = null): SprintState {
+  return { targetScore: clampSprintScore(targetScore), mockScores: [] };
+}
+
+export function getSprintSummary(goal: LearningGoal): LearningSprintSummary | null {
+  const sprint = goal.sprint;
+  if (!sprint) {
+    return null;
+  }
+  const scores = sprint.mockScores.map((mock) => mock.score);
+  const latestScore = scores.length > 0 ? scores[scores.length - 1] : null;
+  const bestScore = scores.length > 0 ? Math.max(...scores) : null;
+  const averageScore =
+    scores.length > 0
+      ? Math.round(scores.reduce((total, score) => total + score, 0) / scores.length)
+      : null;
+  const gap =
+    sprint.targetScore !== null && latestScore !== null
+      ? sprint.targetScore - latestScore
+      : null;
+  return {
+    targetScore: sprint.targetScore,
+    latestScore,
+    bestScore,
+    averageScore,
+    mockCount: scores.length,
+    gap,
+  };
+}
+
+export function addSprintMockScore(
+  goal: LearningGoal,
+  score: number,
+  date: string,
+  now: Date = new Date(),
+): LearningGoal {
+  const sprint = goal.sprint;
+  if (!sprint || sprint.mockScores.length >= LEARNING_SPRINT_MOCK_LIMIT) {
+    return goal;
+  }
+  const normalizedScore = clampSprintScore(score);
+  if (
+    normalizedScore === null ||
+    !Number.isInteger(score) ||
+    score !== normalizedScore ||
+    !isValidDueDate(date)
+  ) {
+    return goal;
+  }
+  const mock: SprintMockScore = {
+    id: createId('mock'),
+    score: normalizedScore,
+    date,
+  };
+  return {
+    ...goal,
+    sprint: { ...sprint, mockScores: [...sprint.mockScores, mock] },
+    updatedAt: now.toISOString(),
+  };
+}
+
+export function deleteSprintMockScore(
+  goal: LearningGoal,
+  mockId: string,
+  now: Date = new Date(),
+): LearningGoal {
+  const sprint = goal.sprint;
+  if (!sprint || !sprint.mockScores.some((mock) => mock.id === mockId)) {
+    return goal;
+  }
+  return {
+    ...goal,
+    sprint: {
+      ...sprint,
+      mockScores: sprint.mockScores.filter((mock) => mock.id !== mockId),
+    },
+    updatedAt: now.toISOString(),
+  };
+}
+
+export function setSprintTargetScore(
+  goal: LearningGoal,
+  targetScore: number | null,
+  now: Date = new Date(),
+): LearningGoal {
+  const sprint = goal.sprint;
+  if (!sprint) {
+    return goal;
+  }
+  if (targetScore !== null && (!Number.isFinite(targetScore) || targetScore < 0)) {
+    return goal;
+  }
+  return {
+    ...goal,
+    sprint: { ...sprint, targetScore: clampSprintScore(targetScore) },
+    updatedAt: now.toISOString(),
+  };
+}
+
 function normalizedKey(value: string): string {
   return value.trim().toLocaleLowerCase();
 }
@@ -386,6 +691,7 @@ function buildPlanStages(plan: LearningPlan, now: Date): LearningStage[] {
         done: false,
         completedAt: null,
         createdAt: timestamp,
+        reviewedAt: null,
       });
     }
     return {

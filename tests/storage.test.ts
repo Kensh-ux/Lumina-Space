@@ -731,6 +731,16 @@ describe('learningGoals', () => {
         title: '考研数学',
         description: '基础阶段',
         targetDate: '2026-12-20',
+        kind: 'exam',
+        reading: {
+          totalPages: 178,
+          currentPage: 40,
+          notes: [{ id: 'note-1', text: '批注', page: 40, createdAt: '2026-11-21T10:00:00.000Z' }],
+        },
+        sprint: {
+          targetScore: 500,
+          mockScores: [{ id: 'mock-1', score: 470, date: '2026-11-20' }],
+        },
         stages: [
           {
             id: 'stage-1',
@@ -742,6 +752,7 @@ describe('learningGoals', () => {
                 done: true,
                 completedAt: '2026-11-29T10:00:00.000Z',
                 createdAt: '2026-11-20T10:00:00.000Z',
+                reviewedAt: null,
               },
             ],
           },
@@ -763,6 +774,7 @@ describe('learningGoals', () => {
       {
         id: 'goal-1',
         title: '  考研数学  ',
+        kind: 'custom',
         stages: [],
         createdAt: '2026-11-20T10:00:00.000Z',
         updatedAt: '2026-11-20T10:00:00.000Z',
@@ -770,18 +782,21 @@ describe('learningGoals', () => {
       {
         id: 'goal-1',
         title: '重复',
+        kind: 'custom',
         stages: [],
         createdAt: '2026-11-20T10:00:00.000Z',
         updatedAt: '2026-11-20T10:00:00.000Z',
       },
-      { id: '', title: '没有 id', stages: [], createdAt: '', updatedAt: '' },
-      { id: 'goal-2', title: '   ', stages: [], createdAt: '', updatedAt: '' },
+      { id: '', title: '没有 id', kind: 'custom', stages: [], createdAt: '', updatedAt: '' },
+      { id: 'goal-2', title: '   ', kind: 'custom', stages: [], createdAt: '', updatedAt: '' },
     ];
     storage.setItem(KEY, JSON.stringify(base));
 
     const loaded = loadData(storage);
     expect(loaded.learningGoals).toHaveLength(1);
     expect(loaded.learningGoals?.[0].title).toBe('考研数学');
+    expect(loaded.learningGoals?.[0].kind).toBe('custom');
+    expect(loaded.learningGoals?.[0].reading).toBeUndefined();
     expect(storage.getItem(BACKUP_KEY)).toBeNull();
   });
 });

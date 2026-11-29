@@ -34,7 +34,7 @@ interface SidebarProps {
   learningGoals: readonly LearningGoal[];
   selectedLearningGoalId: string | null;
   onSelectLearningGoal: (id: string) => void;
-  onSaveLearningGoal: (goal: LearningGoal) => void;
+  onCreateLearningGoal: () => void;
   onDeleteLearningGoal: (id: string) => void;
   onPanelChange?: (panel: SidebarPanelId) => void;
   initialPanel?: SidebarPanelId | null;
@@ -60,7 +60,7 @@ export default function Sidebar({
   learningGoals,
   selectedLearningGoalId,
   onSelectLearningGoal,
-  onSaveLearningGoal,
+  onCreateLearningGoal,
   onDeleteLearningGoal,
   onPanelChange,
   initialPanel = null,
@@ -136,7 +136,13 @@ export default function Sidebar({
                 setSheetOpen(false);
               }
             }}
-            onSaveGoal={onSaveLearningGoal}
+            onCreateGoal={() => {
+              if (isMobile) {
+                playClose();
+                setSheetOpen(false);
+              }
+              onCreateLearningGoal();
+            }}
             onDeleteGoal={onDeleteLearningGoal}
           />
         ) : null}

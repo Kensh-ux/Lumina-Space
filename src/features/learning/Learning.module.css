@@ -724,6 +724,11 @@
   color: var(--color-text);
 }
 
+.iconAction:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .stageBar {
   height: 3px;
   margin: 10px 0 8px;
@@ -941,6 +946,10 @@
   transform: translateY(-1px);
 }
 
+.aiToggleLabel {
+  display: inline;
+}
+
 @media (max-width: 1439px) {
   .aiToggle {
     bottom: 18px;
@@ -1091,12 +1100,18 @@
     right: 12px;
     bottom: 74px;
   }
+
+  .aiToggleLabel {
+    display: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .primaryAction,
   .primaryButton,
-  .secondaryButton,
+  .secondaryButton {
+    transition: none;
+  }
   .goalTab,
   .ringValue,
   .goalTabBar > span,
