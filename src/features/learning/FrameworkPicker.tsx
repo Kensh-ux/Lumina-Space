@@ -2,12 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useModalFocus } from '../../lib/useModalFocus';
 import type { LearningGoal } from '../../lib/types';
-import {
-  LEARNING_FRAMEWORK_EXAMPLES,
-  createGoalFromFramework,
-  getLearningKindLabel,
-  type LearningFrameworkExample,
-} from './frameworks';
+import { LEARNING_FRAMEWORK_EXAMPLES, createGoalFromFramework, getLearningKindLabel, type LearningFrameworkExample } from './frameworks';
 import styles from './FrameworkPicker.module.css';
 
 interface FrameworkPickerProps {
@@ -25,9 +20,7 @@ export default function FrameworkPicker({ onClose, onCreate, onCustom }: Framewo
   const [error, setError] = useState('');
   const firstCardRef = useRef<HTMLButtonElement>(null);
   const backButtonRef = useRef<HTMLButtonElement>(null);
-  const triggerRef = useRef<HTMLElement | null>(
-    document.activeElement instanceof HTMLElement ? document.activeElement : null,
-  );
+  const triggerRef = useRef<HTMLElement | null>(document.activeElement instanceof HTMLElement ? document.activeElement : null);
   const headingId = useId();
   const { dialogRef, handleKeyDown } = useModalFocus();
 
@@ -128,9 +121,7 @@ export default function FrameworkPicker({ onClose, onCreate, onCustom }: Framewo
                 <span className={styles.pill}>共 {selected.reading.totalPages} 页</span>
               ) : null}
               {selected.sprint ? (
-                <span className={styles.pill}>
-                  目标分 {selected.sprint.targetScore ?? '未设置'}
-                </span>
+                <span className={styles.pill}>目标分 {selected.sprint.targetScore ?? '未设置'}</span>
               ) : null}
             </div>
 
@@ -138,8 +129,7 @@ export default function FrameworkPicker({ onClose, onCreate, onCustom }: Framewo
               {selected.stages.map((stage) => (
                 <section key={stage.title} className={styles.stage}>
                   <h3 className={styles.stageTitle}>
-                    {stage.title}
-                    <span className={styles.stageCount}>{stage.items.length}</span>
+                    {stage.title}<span className={styles.stageCount}>{stage.items.length}</span>
                   </h3>
                   <ul className={styles.stageItems}>
                     {stage.items.map((item) => (
@@ -151,11 +141,7 @@ export default function FrameworkPicker({ onClose, onCreate, onCustom }: Framewo
             </div>
 
             <p className={styles.note}>创建后阶段、条目、日期都可以修改。</p>
-            {error ? (
-              <p className={styles.error} role="alert">
-                {error}
-              </p>
-            ) : null}
+            {error ? <p className={styles.error} role="alert">{error}</p> : null}
             <div className={styles.actions}>
               <button
                 type="button"
@@ -173,42 +159,38 @@ export default function FrameworkPicker({ onClose, onCreate, onCustom }: Framewo
             </div>
           </div>
         ) : (
-          <>
-            <div className={styles.grid}>
-              {LEARNING_FRAMEWORK_EXAMPLES.map((example, index) => (
-                <button
-                  key={example.kind}
-                  ref={index === 0 ? firstCardRef : undefined}
-                  type="button"
-                  className={styles.card}
-                  onClick={() => setSelected(example)}
-                >
-                  <span className={styles.cardTop}>
-                    <span className={styles.icon} aria-hidden="true">
-                      {example.icon}
-                    </span>
-                    <span className={styles.badge}>{getLearningKindLabel(example.kind)}</span>
-                  </span>
-                  <span className={styles.cardTitle}>{example.title}</span>
-                  <span className={styles.guess}>{example.guessLabel}</span>
-                  <span className={styles.meta}>
-                    {example.stages.length} 个阶段 · {countItems(example)} 个条目
-                  </span>
-                </button>
-              ))}
-              <button type="button" className={`${styles.card} ${styles.customCard}`} onClick={onCustom}>
+          <div className={styles.grid}>
+            {LEARNING_FRAMEWORK_EXAMPLES.map((example, index) => (
+              <button
+                key={example.kind}
+                ref={index === 0 ? firstCardRef : undefined}
+                type="button"
+                className={styles.card}
+                onClick={() => setSelected(example)}
+              >
                 <span className={styles.cardTop}>
                   <span className={styles.icon} aria-hidden="true">
-                    ✏️
+                    {example.icon}
                   </span>
-                  <span className={styles.badge}>自定义</span>
+                  <span className={styles.badge}>{getLearningKindLabel(example.kind)}</span>
                 </span>
-                <span className={styles.cardTitle}>自定义空白目标</span>
-                <span className={styles.guess}>从空白开始，自己拆阶段</span>
-                <span className={styles.meta}>不套用示例</span>
+                <span className={styles.cardTitle}>{example.title}</span>
+                <span className={styles.guess}>{example.guessLabel}</span>
+                <span className={styles.meta}>{example.stages.length} 个阶段 · {countItems(example)} 个条目</span>
               </button>
-            </div>
-          </>
+            ))}
+            <button type="button" className={`${styles.card} ${styles.customCard}`} onClick={onCustom}>
+              <span className={styles.cardTop}>
+                <span className={styles.icon} aria-hidden="true">
+                  ✏️
+                </span>
+                <span className={styles.badge}>自定义</span>
+              </span>
+              <span className={styles.cardTitle}>自定义空白目标</span>
+              <span className={styles.guess}>从空白开始，自己拆阶段</span>
+              <span className={styles.meta}>不套用示例</span>
+            </button>
+          </div>
         )}
       </div>
     </div>,
