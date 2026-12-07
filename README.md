@@ -87,14 +87,14 @@ Lumina-Space 想把「情绪」放回工作台的第一屏。不是加一个心�
 
 | 版本 | 文件 | 说明 |
 |---|---|---|
-| **Windows 安装包** | `Lumina-Space-v2.1.1-Windows-Setup.exe` | 双击安装，生成开始菜单与桌面快捷方式，可在「应用和功能」里卸载 |
-| **Windows 便携版** | `Lumina-Space-v2.1.1-Windows-Portable.zip` | 解压到任意文件夹，双击 `窗畔.exe` 即用，不写注册表 |
+| **Windows 安装包** | `Lumina-Space-v2.2.0-Windows-Setup.exe` | 双击安装，生成开始菜单与桌面快捷方式，可在「应用和功能」里卸载 |
+| **Windows 便携版** | `Lumina-Space-v2.2.0-Windows-Portable.zip` | 解压到任意文件夹，双击 `窗畔.exe` 即用，不写注册表 |
 
 系统要求：Windows 10 / 11 64 位。两个包都通过本地 `127.0.0.1` 启动，浏览器打开后即可使用；数据仍只存在你自己的浏览器里。
 
 曲库也可单独下载：打开 `/room/` 的唱片柜，每张唱片右侧的「下载」会保存这首曲子的单曲 zip，解压后在「导入音乐」里选中即可。线上播放按需读取单曲包，不一次性加载整库；细节见 [曲库](docs/FEATURES.md#曲库)。
 
-以上仍是 v2.1.1 对应的文件名；v2.2.0 先以源码形式审验，安装包待审验通过后再补。安装包以 [GitHub Releases](https://github.com/Kensh-ux/Lumina-Space/releases/latest) 的最新上传为准。
+以上两个包随 v2.2.0 重新构建；安装包以 [GitHub Releases](https://github.com/Kensh-ux/Lumina-Space/releases/latest) 的最新上传为准。
 
 ## 快速开始
 
@@ -117,7 +117,7 @@ npm run dev
 
 **简易模式（v1.0 – v2.2.0）** — 情绪先行、Canvas 2D 场景、任务 / 规划师 / 情绪记录 / 专注 / 学习目标与全局 AI 助手。细节见 [CHANGELOG.md](CHANGELOG.md)。
 
-**窗畔 3D（v2.0.0 – v2.0.1）** — 同源 `/room/` 的独立静态房间与工作台，内置曲库按单曲 zip 分发。细节见 [CHANGELOG.md](CHANGELOG.md)。
+**窗畔 3D（v2.0.0 – v2.0.1，随 v2.2.0 分发）** — 同源 `/room/` 的独立静态房间与工作台，内置曲库按单曲 zip 分发。细节见 [CHANGELOG.md](CHANGELOG.md)。
 
 音乐版权与三语免责声明见 [docs/MUSIC-DISCLAIMER.md](docs/MUSIC-DISCLAIMER.md)。
 
