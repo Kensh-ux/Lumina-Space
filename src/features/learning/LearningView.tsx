@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import ConfirmDialog from '../../lib/ConfirmDialog';
 import { useAudio } from '../../lib/AudioProvider';
-import type { LearningGoal } from '../../lib/types';
-import AiAssistant from './AiAssistant';
+import type { LearningGoal, LearningGoalKind } from '../../lib/types';
 import FrameworkPicker from './FrameworkPicker';
 import GoalDashboard from './GoalDashboard';
 import GoalEditor from './GoalEditor';
@@ -21,9 +20,13 @@ interface LearningViewProps {
   onSelectGoal: (id: string) => void;
   onSaveGoal: (goal: LearningGoal) => void;
   onDeleteGoal: (id: string) => void;
+  onOpenAi: (goalId: string) => void;
 }
 
-type EditorState = { mode: 'create' } | { mode: 'edit'; goal: LearningGoal } | null;
+type EditorState =
+  | { mode: 'create'; kind: LearningGoalKind }
+  | { mode: 'edit'; goal: LearningGoal }
+  | null;
 
 export default function LearningView({
   goals,
@@ -32,13 +35,11 @@ export default function LearningView({
   onSelectGoal,
   onSaveGoal,
   onDeleteGoal,
+  onOpenAi,
 }: LearningViewProps) {
   const [editor, setEditor] = useState<EditorState>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<LearningGoal | null>(null);
-  const [aiOpen, setAiOpen] = useState(
-    () => !window.matchMedia('(max-width: 1439px)').matches,
-  );
   const tabsRef = useRef<HTMLElement>(null);
   const { playClick } = useAudio();
 
@@ -82,9 +83,9 @@ export default function LearningView({
     setPickerOpen(false);
   };
 
-  const handleCustom = () => {
+  const handleBlank = (kind: LearningGoalKind) => {
     setPickerOpen(false);
-    setEditor({ mode: 'create' });
+    setEditor({ mode: 'create', kind });
   };
 
   const confirmDelete = () => {
@@ -113,6 +114,18 @@ export default function LearningView({
           </div>
           <div className={styles.pageHeaderActions}>
             <span className={styles.headerCount}>{goals.length} 个任务</span>
+            {activeGoal ? (
+              <button
+                type="button"
+                className={styles.secondaryButton}
+                onClick={() => {
+                  playClick();
+                  onOpenAi(activeGoal.id);
+                }}
+              >
+                ✦ 问问 AI
+              </button>
+            ) : null}
             <button
               type="button"
               className={styles.primaryAction}
@@ -168,7 +181,7 @@ export default function LearningView({
               </span>
               <h2 className={styles.emptyTitle}>从一件想认真做的事开始</h2>
               <p className={styles.emptyText}>
-                可以是一门课、一次考试，也可以是一个想学很久的技能。先选一个框架看看完整示例，再慢慢改成自己的。
+                可以是一门课、一次考试，也可以是一个想学很久的技能。先选任务类型，示例只是参考；不选示例，就从这种类型的空白框架开始。
               </p>
               <button
                 type="button"
@@ -182,41 +195,19 @@ export default function LearningView({
         </div>
       </div>
 
-      {activeGoal && aiOpen ? (
-        <AiAssistant
-          goal={activeGoal}
-          onSaveGoal={onSaveGoal}
-          onClose={() => setAiOpen(false)}
-        />
-      ) : null}
-
-      {activeGoal && !aiOpen ? (
-        <button
-          type="button"
-          className={styles.aiToggle}
-          aria-label="打开 AI 助手"
-          onClick={() => {
-            playClick();
-            setAiOpen(true);
-          }}
-        >
-          <span aria-hidden="true">✦</span>
-          <span className={styles.aiToggleLabel}>AI 助手</span>
-        </button>
-      ) : null}
-
       {pickerOpen ? (
         <FrameworkPicker
           onClose={() => setPickerOpen(false)}
           onCreate={handleCreateFromFramework}
-          onCustom={handleCustom}
+          onBlank={handleBlank}
         />
       ) : null}
 
       {editor ? (
         <GoalEditor
-          key={editor.mode === 'edit' ? editor.goal.id : 'new'}
+          key={editor.mode === 'edit' ? editor.goal.id : `new-${editor.kind}`}
           goal={editor.mode === 'edit' ? editor.goal : undefined}
+          initialKind={editor.mode === 'create' ? editor.kind : undefined}
           onCancel={() => setEditor(null)}
           onSave={handleSave}
         />

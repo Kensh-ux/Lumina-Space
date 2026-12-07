@@ -3,10 +3,15 @@ import type { ExportResult } from '../lib/data';
 import type { TaskDraft, TaskPatch } from '../features/tasks/task';
 import SettingsPanel from '../features/settings/SettingsPanel';
 import LearningPanel from '../features/learning/LearningPanel';
+import AiSidebarPanel from '../features/ai/AiSidebarPanel';
 import { useAudio } from '../lib/AudioProvider';
 import SidebarResizeHandle from './SidebarResizeHandle';
 import { FocusPanel, JournalPanel, PlannerPanel, TodayPanel } from './SidebarPanels';
-import { useSidebarPanels, type SidebarPanelId } from './useSidebarPanels';
+import {
+  useSidebarPanels,
+  type SidebarPanelId,
+  type SidebarPanelRequest,
+} from './useSidebarPanels';
 import { SIDEBAR_MAX_WIDTH, SIDEBAR_MIN_WIDTH, type SidebarLayout } from './useSidebar';
 import SidebarNav, { getModuleLabel } from './SidebarNav';
 import styles from './Sidebar.module.css';
@@ -38,6 +43,7 @@ interface SidebarProps {
   onDeleteLearningGoal: (id: string) => void;
   onPanelChange?: (panel: SidebarPanelId) => void;
   initialPanel?: SidebarPanelId | null;
+  panelRequest?: SidebarPanelRequest | null;
 }
 export default function Sidebar({
   layout,
@@ -64,9 +70,10 @@ export default function Sidebar({
   onDeleteLearningGoal,
   onPanelChange,
   initialPanel = null,
+  panelRequest = null,
 }: SidebarProps) {
   const { activePanel, sheetOpen, isMobile, sheetCloseRef, navRefs, setSheetOpen, handleSelect } =
-    useSidebarPanels(initialPanel, layout, onPanelChange);
+    useSidebarPanels(initialPanel, layout, onPanelChange, panelRequest);
   const activeLabel = getModuleLabel(activePanel);
   const { playHover, playOpen, playClose } = useAudio();
   return (
@@ -146,6 +153,7 @@ export default function Sidebar({
             onDeleteGoal={onDeleteLearningGoal}
           />
         ) : null}
+        {activePanel === 'ai' ? <AiSidebarPanel /> : null}
         {activePanel === 'journal' ? <JournalPanel /> : null}
         {activePanel === 'focus' ? (
           <FocusPanel sessions={focusSessions} onComplete={onRecordFocusSession} onClearSessions={onClearFocusSessions} />

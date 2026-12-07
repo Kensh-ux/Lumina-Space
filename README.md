@@ -15,7 +15,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2ea44f"></a>
-  <img alt="Version" src="https://img.shields.io/badge/version-v2.1.1-5b7c99">
+  <img alt="Version" src="https://img.shields.io/badge/version-v2.2.0-5b7c99">
   <img alt="Mode" src="https://img.shields.io/badge/mode-%E5%8F%8C%E6%A8%A1%E5%BC%8F-8c5a5f">
   <img alt="Status" src="https://img.shields.io/badge/status-alpha-d97706">
   <img alt="React" src="https://img.shields.io/badge/React-19-61dafb?logo=react&logoColor=white">
@@ -49,10 +49,11 @@ Lumina-Space 想把「情绪」放回工作台的第一屏。不是加一个心�
 - **情绪圆盘**：选积极 / 中性 / 消极，整站主题与场景一起变，刷新后保持。
 - **双模式**：简易模式与同源 `/room/` 的窗畔 3D 共用任务、情绪与专注数据；切换会刷新页面，正在跑的计时不会带过去。
 - **窗畔 3D**：可走入的窗边房间、房间工作台与三界之门；唱片柜带内置曲库，可逐首播放或下载。
-- **五类学习框架**：408 考研、学语言 / 技能、阅读、考试冲刺、课程；每类都有写好的示例和专属界面，创建前可完整预览，也可以从空白目标开始。详见 [学习框架](docs/FEATURES.md#学习框架)。
+- **五类学习框架**：408 考研、学语言 / 技能、阅读、考试冲刺、课程。新建时类型标签在前，示例作为「猜你想选」参考；没选示例，就得到该类型的空白框架。详见 [学习框架](docs/FEATURES.md#学习框架)。
 - **学习目标**：目标 → 阶段 → 小任务三层；可新建、重命名、删除、勾选完成、设目标日期；408 的科目卡可增删（至少保留 2 个）。
 - **专属学习视图**：408 是多科目总览 + 科目下钻 + 待复习；技能是一屏阶梯；阅读有页数进度与随感；冲刺有倒计时；课程有大纲。
-- **AI 学习助手**（可选）：接入自己的 OpenAI-compatible API，生成「阶段 + 小任务」框架；先预览，再合并或替换；也能围绕当前目标对话。Key 只存本机，不导出。
+- **学习可视化**：8 周完成热力图与连续天数；408 科目分布带、技能等级条、课程模块轨道、阅读每日页数、冲刺模考趋势与目标线。
+- **全局 AI 助手**（可选）：侧边栏独立模块，接入自己的 OpenAI-compatible API；完整 Markdown 渲染、图片提问、多会话与撤回；自动读取任务、进度与专注记录，并可从任一任务生成框架，预览后合并或替换。会话与 Key 只存本机，不导出。
 - **规划师**：可选起始日，从那天起连续排 365 天，跨月标题跟随滚动；任务按优先级与截止日排序。
 - **待办任务**：大编辑器、筛选 / 搜索、优先级排序、完成与删除二次确认；今日面板只列未完成，可展开已完成统计。
 - **情绪记录**：内置常用情绪词，也可以自己写；配合事件描述与好感值，支持编辑 / 删除、日期置顶与关键词搜索。
@@ -70,6 +71,10 @@ Lumina-Space 想把「情绪」放回工作台的第一屏。不是加一个心�
 | ![学习视图](docs/screenshots/learning.png) | ![窗畔 3D 房间](docs/screenshots/room.png) |
 
 **更多界面**
+
+| AI 助手 | 新建学习任务 |
+|---|---|
+| ![AI 助手](docs/screenshots/ai.png)<br>Markdown、图片、多会话与任务上下文 | ![新建学习任务](docs/screenshots/framework.png)<br>先选类型，示例只是参考 |
 
 | 规划师 | 情绪记录 |
 |---|---|
@@ -89,7 +94,7 @@ Lumina-Space 想把「情绪」放回工作台的第一屏。不是加一个心�
 
 曲库也可单独下载：打开 `/room/` 的唱片柜，每张唱片右侧的「下载」会保存这首曲子的单曲 zip，解压后在「导入音乐」里选中即可。线上播放按需读取单曲包，不一次性加载整库；细节见 [曲库](docs/FEATURES.md#曲库)。
 
-以上是 v2.1.1 对应的文件名；安装包以 [GitHub Releases](https://github.com/Kensh-ux/Lumina-Space/releases/latest) 的最新上传为准。
+以上仍是 v2.1.1 对应的文件名；v2.2.0 先以源码形式审验，安装包待审验通过后再补。安装包以 [GitHub Releases](https://github.com/Kensh-ux/Lumina-Space/releases/latest) 的最新上传为准。
 
 ## 快速开始
 
@@ -108,9 +113,9 @@ npm run dev
 
 ## 版本记录
 
-当前 v2.1.1。下面两段只讲两条主线，逐版本明细见 [CHANGELOG.md](CHANGELOG.md)。
+当前 v2.2.0。下面两段只讲两条主线，逐版本明细见 [CHANGELOG.md](CHANGELOG.md)。
 
-**简易模式（v1.0 – v2.1.1）** — 情绪先行、Canvas 2D 场景、任务 / 规划师 / 情绪记录 / 专注 / 学习目标与 AI 助手。细节见 [CHANGELOG.md](CHANGELOG.md)。
+**简易模式（v1.0 – v2.2.0）** — 情绪先行、Canvas 2D 场景、任务 / 规划师 / 情绪记录 / 专注 / 学习目标与全局 AI 助手。细节见 [CHANGELOG.md](CHANGELOG.md)。
 
 **窗畔 3D（v2.0.0 – v2.0.1）** — 同源 `/room/` 的独立静态房间与工作台，内置曲库按单曲 zip 分发。细节见 [CHANGELOG.md](CHANGELOG.md)。
 

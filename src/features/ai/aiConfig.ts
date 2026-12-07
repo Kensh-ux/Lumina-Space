@@ -1,4 +1,5 @@
 export const AI_CONFIG_KEY = 'lumina:ai-config';
+export const AI_SESSIONS_KEY = 'lumina:ai-sessions';
 
 export interface AiConfig {
   baseUrl: string;
@@ -44,7 +45,7 @@ export function createEmptyAiConfig(): AiConfig {
   return { baseUrl: '', model: '', apiKey: '' };
 }
 
-function resolveStorage(storage?: Storage | null): Storage | null {
+export function resolveAiStorage(storage?: Storage | null): Storage | null {
   if (storage !== undefined) {
     return storage;
   }
@@ -85,7 +86,7 @@ export function normalizeAiConfig(value: unknown): AiConfig | null {
 }
 
 export function loadAiConfig(storage?: Storage | null): AiConfig {
-  const target = resolveStorage(storage);
+  const target = resolveAiStorage(storage);
   if (!target) {
     return createEmptyAiConfig();
   }
@@ -101,7 +102,7 @@ export function loadAiConfig(storage?: Storage | null): AiConfig {
 }
 
 export function saveAiConfig(config: AiConfig, storage?: Storage | null): boolean {
-  const target = resolveStorage(storage);
+  const target = resolveAiStorage(storage);
   const normalized = normalizeAiConfig(config);
   if (!target || !normalized) {
     return false;
@@ -115,7 +116,7 @@ export function saveAiConfig(config: AiConfig, storage?: Storage | null): boolea
 }
 
 export function clearAiConfig(storage?: Storage | null): void {
-  const target = resolveStorage(storage);
+  const target = resolveAiStorage(storage);
   if (!target) {
     return;
   }
@@ -140,4 +141,8 @@ export function findPreset(baseUrl: string, model: string): AiPreset | null {
       (preset) => preset.baseUrl === baseUrl.trim().replace(/\/+$/, '') && preset.model === model,
     ) ?? null
   );
+}
+
+export function isAiConfigured(config: AiConfig): boolean {
+  return config.baseUrl.length > 0 && config.model.length > 0;
 }

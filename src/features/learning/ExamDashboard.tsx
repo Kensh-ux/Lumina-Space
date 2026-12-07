@@ -23,6 +23,7 @@ import {
 } from './learning';
 import DashboardHeader from './DashboardHeader';
 import ExamSubjectView from './ExamSubjectView';
+import LearningPulse from './LearningPulse';
 import styles from './Dashboard.module.css';
 
 interface ExamDashboardProps {
@@ -53,6 +54,7 @@ function ExamOverview({ goal }: { goal: LearningGoal }) {
   const progress = getLearningProgress(goal);
   const dueCount = getReviewLearningItems(goal, Number.MAX_SAFE_INTEGER).length;
   const days = getDaysUntil(goal.targetDate);
+  const stageProgress = getStageProgress(goal);
 
   return (
     <section className={styles.examOverview} aria-label="考试总览">
@@ -99,6 +101,30 @@ function ExamOverview({ goal }: { goal: LearningGoal }) {
           <span>小任务完成</span>
         </div>
       </div>
+      {goal.stages.length > 0 ? (
+        <div className={styles.examSpectrum}>
+          <div className={styles.examSpectrumHead}>
+            <span>科目分布</span>
+            <span>宽度按条目数 · 亮色为已完成</span>
+          </div>
+          <div
+            className={styles.examSpectrumBar}
+            role="img"
+            aria-label="各科目的完成比例"
+          >
+            {stageProgress.map((entry) => (
+              <span
+                key={entry.stageId}
+                className={styles.examSpectrumSeg}
+                style={{ flexGrow: Math.max(1, entry.total) }}
+                title={`${entry.stageTitle}：${entry.done}/${entry.total}`}
+              >
+                <span style={{ width: `${entry.percent}%` }} />
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -390,6 +416,7 @@ export default function ExamDashboard({ goal, onSaveGoal, onEdit, onDelete }: Ex
     <article className={styles.dashboardShell} aria-label={`任务 ${goal.title}`}>
       <DashboardHeader goal={goal} eyebrow="大目标 · 多科目" onEdit={onEdit} onDelete={onDelete} />
       <ExamOverview goal={goal} />
+      <LearningPulse goal={goal} />
       <ExamSubjects
         goal={goal}
         onOpenSubject={setSelectedSubjectId}

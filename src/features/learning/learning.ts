@@ -44,6 +44,8 @@ export interface LearningGoalInput {
   description?: string;
   targetDate?: string | null;
   kind?: LearningGoalKind;
+  readingTotalPages?: number | null;
+  sprintTargetScore?: number | null;
 }
 
 export interface LearningProgress {
@@ -108,6 +110,15 @@ export function createLearningGoal(
   if (input.targetDate) {
     goal.targetDate = input.targetDate;
   }
+  if (goal.kind === 'reading' && input.readingTotalPages != null) {
+    const reading = createReadingState(input.readingTotalPages);
+    if (reading) {
+      goal.reading = reading;
+    }
+  }
+  if (goal.kind === 'sprint') {
+    goal.sprint = createSprintState(input.sprintTargetScore ?? null);
+  }
   return goal;
 }
 
@@ -138,6 +149,23 @@ export function updateLearningGoal(
     next.targetDate = input.targetDate;
   } else {
     delete next.targetDate;
+  }
+  if (goal.kind === 'reading' && input.readingTotalPages != null) {
+    const reading = createReadingState(input.readingTotalPages);
+    if (reading) {
+      next.reading = goal.reading
+        ? {
+            ...goal.reading,
+            totalPages: reading.totalPages,
+            currentPage: Math.min(goal.reading.currentPage, reading.totalPages),
+          }
+        : reading;
+    }
+  }
+  if (goal.kind === 'sprint' && input.sprintTargetScore !== undefined) {
+    next.sprint = goal.sprint
+      ? { ...goal.sprint, targetScore: clampSprintScore(input.sprintTargetScore) }
+      : createSprintState(input.sprintTargetScore);
   }
   return next;
 }
@@ -346,7 +374,7 @@ export function getRecentCompletionCounts(
   days = 7,
   now: Date = new Date(),
 ): LearningDayCount[] {
-  const safeDays = Math.max(1, Math.min(31, Math.round(days)));
+  const safeDays = Math.max(1, Math.min(56, Math.round(days)));
   const counts = new Map<string, number>();
   for (const stage of goal.stages) {
     for (const item of stage.items) {
@@ -371,7 +399,73 @@ export function getRecentCompletionCounts(
   return result;
 }
 
-export function getDaysUntil(targetDate: string | null | undefined, now: Date = new Date()): number | null {
+export interface LearningPulseDay extends LearningDayCount {
+  /** 0 为空，4 为当天完成最多。 */
+  level: 0 | 1 | 2 | 3 | 4;
+}
+
+export interface LearningPulse {
+  days: LearningPulseDay[];
+  streak: number;
+  weekTotal: number;
+  activeDays: number;
+  maxCount: number;
+}
+
+function pulseLevel(count: number): LearningPulseDay['level'] {
+  if (count <= 0) {
+    return 0;
+  }
+  if (count === 1) {
+    return 1;
+  }
+  if (count <= 3) {
+    return 2;
+  }
+  if (count <= 6) {
+    return 3;
+  }
+  return 4;
+}
+
+/**
+ * 最近 N 周的完成热力数据。连续天数允许今天还没完成时从昨天开始算，
+ * 避免早上打开应用就看到连续记录被清零。
+ */
+export function getLearningPulse(
+  goal: LearningGoal,
+  weeks = 8,
+  now: Date = new Date(),
+): LearningPulse {
+  const safeWeeks = Math.max(1, Math.min(8, Math.round(weeks)));
+  const days = getRecentCompletionCounts(goal, safeWeeks * 7, now).map((day) => ({
+    ...day,
+    level: pulseLevel(day.count),
+  }));
+  let streak = 0;
+  for (let index = days.length - 1; index >= 0; index -= 1) {
+    if (days[index].count > 0) {
+      streak += 1;
+    } else if (index !== days.length - 1) {
+      break;
+    }
+  }
+  const weekTotal = days
+    .slice(-7)
+    .reduce((total, day) => total + day.count, 0);
+  return {
+    days,
+    streak,
+    weekTotal,
+    activeDays: days.filter((day) => day.count > 0).length,
+    maxCount: days.reduce((max, day) => Math.max(max, day.count), 0),
+  };
+}
+
+export function getDaysUntil(
+  targetDate: string | null | undefined,
+  now: Date = new Date(),
+): number | null {
   if (!targetDate || !/^\d{4}-\d{2}-\d{2}$/.test(targetDate)) {
     return null;
   }

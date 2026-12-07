@@ -1,11 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { CSSProperties } from 'react';
 import MoodDial from '../features/mood/MoodDial';
 import { useAudio } from '../lib/AudioProvider';
 import Sidebar, { type SidebarPanelId } from './Sidebar';
+import type { SidebarPanelRequest } from './useSidebarPanels';
 import PlannerView from './PlannerView';
 import JournalView from '../features/journal/JournalView';
 import LearningView from '../features/learning/LearningView';
+import AiView, { type AiContextSnapshot } from '../features/ai/AiView';
+import type { AiLearningPlan } from '../features/ai/framework';
+import { applyLearningPlan } from '../features/learning/learning';
+import {
+  buildLearningContext,
+  describeContextSummary,
+} from '../features/learning/aiContext';
 import Stage from './Stage';
 import TodayOrb from './TodayOrb';
 import { useAppData } from './useAppData';
@@ -27,6 +35,7 @@ function readInitialPanel(): SidebarPanelId | null {
     value === 'learning' ||
     value === 'journal' ||
     value === 'focus' ||
+    value === 'ai' ||
     value === 'settings'
     ? value
     : null;
@@ -82,28 +91,72 @@ function App() {
   const [selectedLearningGoalId, setSelectedLearningGoalId] = useState<string | null>(
     () => learningGoals[0]?.id ?? null,
   );
+  const [aiFocusGoalId, setAiFocusGoalId] = useState<string | null>(null);
+  const [panelRequest, setPanelRequest] = useState<SidebarPanelRequest | null>(null);
   const sidebarWidth = sidebar.expanded ? sidebar.width : SIDEBAR_COLLAPSED_WIDTH;
   const plannerActive = activeView === 'planner';
   const journalActive = activeView === 'journal';
   const learningActive = activeView === 'learning';
+  const aiActive = activeView === 'ai';
   const mainView = plannerActive
     ? 'planner'
     : journalActive
       ? 'journal'
       : learningActive
         ? 'learning'
-        : 'scene';
+        : aiActive
+          ? 'ai'
+          : 'scene';
+  const requestPanel = (panel: SidebarPanelId) => {
+    setPanelRequest({ panel, token: Date.now() + Math.random() });
+  };
   const handlePanelChange = (panel: SidebarPanelId) => {
     setActiveView(panel);
-    if (panel === 'planner' || panel === 'journal' || panel === 'learning') {
+    if (panel === 'ai') {
+      setAiFocusGoalId(null);
+    }
+    if (panel === 'planner' || panel === 'journal' || panel === 'learning' || panel === 'ai') {
       setOrbOpen(false);
     }
   };
   const requestLearningCreate = () => {
     setActiveView('learning');
+    requestPanel('learning');
     setOrbOpen(false);
     setLearningCreateRequest((value) => value + 1);
   };
+  const openAiForGoal = (goalId: string) => {
+    setAiFocusGoalId(goalId);
+    setActiveView('ai');
+    requestPanel('ai');
+    setOrbOpen(false);
+  };
+
+  const buildAiContext = useCallback(
+    (goalId: string | null): AiContextSnapshot => {
+      const snapshot = buildLearningContext(
+        { goals: learningGoals, tasks, focusSessions, mood },
+        goalId,
+      );
+      return {
+        text: snapshot.text,
+        summary: describeContextSummary(snapshot.summary),
+      };
+    },
+    [learningGoals, tasks, focusSessions, mood],
+  );
+
+  const applyAiPlan = useCallback(
+    (goalId: string, plan: AiLearningPlan, mode: 'merge' | 'replace') => {
+      const goal = learningGoals.find((item) => item.id === goalId);
+      if (!goal) {
+        return false;
+      }
+      saveLearningGoal(applyLearningPlan(goal, plan, mode));
+      return true;
+    },
+    [learningGoals, saveLearningGoal],
+  );
 
   useEffect(() => {
     setSelectedLearningGoalId((current) => {
@@ -148,10 +201,11 @@ function App() {
         onDeleteLearningGoal={deleteLearningGoal}
         onPanelChange={handlePanelChange}
         initialPanel={initialPanel}
+        panelRequest={panelRequest}
       />
 
       <main className={styles.main}>
-        {learningActive ? null : (
+        {learningActive || aiActive ? null : (
           <header className={styles.topbar}>
             <p className={styles.wordmark}>Lumina-Space</p>
             <h1 className={styles.headline}>今天感觉怎么样？</h1>
@@ -181,6 +235,15 @@ function App() {
             onSelectGoal={setSelectedLearningGoalId}
             onSaveGoal={saveLearningGoal}
             onDeleteGoal={deleteLearningGoal}
+            onOpenAi={openAiForGoal}
+          />
+        ) : aiActive ? (
+          <AiView
+            goals={learningGoals}
+            initialGoalId={aiFocusGoalId}
+            buildContext={buildAiContext}
+            onApplyPlan={applyAiPlan}
+            onCreateLearningTask={requestLearningCreate}
           />
         ) : (
           <>

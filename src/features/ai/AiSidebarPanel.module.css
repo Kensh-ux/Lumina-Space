@@ -1,0 +1,91 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 6px 2px 18px;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 650;
+  color: var(--color-text);
+}
+
+.hint {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--color-muted);
+}
+
+.featureList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.featureList li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.featureList li > span {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--color-surface);
+  font-size: 0.9rem;
+}
+
+.featureList strong {
+  display: block;
+  font-size: 0.86rem;
+  color: var(--color-text);
+}
+
+.featureList p {
+  margin: 3px 0 0;
+  font-size: 0.78rem;
+  line-height: 1.55;
+  color: var(--color-muted);
+}
+
+.noteBox {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.noteBox h3 {
+  margin: 0 0 5px;
+  font-size: 0.82rem;
+  color: var(--color-text);
+}
+
+.noteBox p {
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.6;
+  color: var(--color-muted);
+}
+
+.footnote {
+  margin: 0;
+  font-size: 0.74rem;
+  color: var(--color-muted);
+  opacity: 0.85;
+}

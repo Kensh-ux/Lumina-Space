@@ -15,6 +15,7 @@ import {
   deleteSprintMockScore,
   getDaysUntil,
   getLearningProgress,
+  getLearningPulse,
   getNextLearningItems,
   getReadingProgress,
   getRecentCompletionCounts,
@@ -84,6 +85,63 @@ describe('learning goals', () => {
     expect(next.targetDate).toBeUndefined();
     expect(next.updatedAt).toBe('2026-11-30T08:00:00.000Z');
     expect(updateLearningGoal(goal, { title: '  ' }, NOW).title).toBe('考研数学');
+  });
+
+  it('creates blank kind-specific goals with reading pages and sprint target', () => {
+    const reading = createLearningGoal(
+      { title: '地下室手记', kind: 'reading', readingTotalPages: 320 },
+      NOW,
+    );
+    expect(reading?.reading).toEqual({ totalPages: 320, currentPage: 0, notes: [] });
+    expect(reading?.stages).toEqual([]);
+
+    const sprint = createLearningGoal(
+      { title: '四级冲刺', kind: 'sprint', sprintTargetScore: 500 },
+      NOW,
+    );
+    expect(sprint?.sprint).toEqual({ targetScore: 500, mockScores: [] });
+    expect(sprint?.stages).toEqual([]);
+
+    const sprintWithoutTarget = createLearningGoal({ title: '期末冲刺', kind: 'sprint' }, NOW);
+    expect(sprintWithoutTarget?.sprint).toEqual({ targetScore: null, mockScores: [] });
+
+    const skill = createLearningGoal({ title: '学完 C++', kind: 'skill' }, NOW);
+    expect(skill?.reading).toBeUndefined();
+    expect(skill?.sprint).toBeUndefined();
+  });
+
+  it('updates kind-specific settings while preserving progress', () => {
+    let reading = createLearningGoal(
+      { title: '书', kind: 'reading', readingTotalPages: 100 },
+      NOW,
+    );
+    if (!reading) {
+      throw new Error('reading goal should be created');
+    }
+    reading = addReadingNote(reading, '读到一半', 50, NOW);
+    reading = updateReadingPage(reading, 80, NOW);
+    const resized = updateLearningGoal(reading, { title: '书', readingTotalPages: 60 }, NOW);
+    expect(resized.reading).toMatchObject({
+      totalPages: 60,
+      currentPage: 60,
+    });
+    expect(resized.reading?.notes).toHaveLength(1);
+
+    const sprint = createLearningGoal(
+      { title: '四级冲刺', kind: 'sprint', sprintTargetScore: 500 },
+      NOW,
+    );
+    if (!sprint) {
+      throw new Error('sprint goal should be created');
+    }
+    expect(
+      updateLearningGoal(sprint, { title: '四级冲刺', sprintTargetScore: 550 }, NOW).sprint
+        ?.targetScore,
+    ).toBe(550);
+    expect(
+      updateLearningGoal(sprint, { title: '四级冲刺', sprintTargetScore: null }, NOW).sprint
+        ?.targetScore,
+    ).toBeNull();
   });
 
   it('adds, renames and deletes stages and items', () => {
@@ -178,6 +236,37 @@ describe('learning goals', () => {
     expect(counts).toHaveLength(7);
     expect(counts.at(-1)).toMatchObject({ label: '11/29', count: 1 });
     expect(counts.at(-2)).toMatchObject({ label: '11/28', count: 1 });
+  });
+
+  it('builds an eight-week pulse with streak and activity totals', () => {
+    let goal = addLearningStage(makeGoal(), '阶段', NOW);
+    const stageId = goal.stages[0].id;
+    goal = addItem(goal, stageId, '一');
+    goal = addItem(goal, stageId, '二');
+    goal = toggleLearningItem(goal, stageId, goal.stages[0].items[0].id, new Date(2026, 10, 28, 12));
+    goal = toggleLearningItem(goal, stageId, goal.stages[0].items[1].id, new Date(2026, 10, 29, 12));
+
+    const pulse = getLearningPulse(goal, 8, new Date(2026, 10, 29, 18));
+    expect(pulse.days).toHaveLength(56);
+    expect(pulse.days.at(-1)).toMatchObject({ count: 1, level: 1 });
+    expect(pulse.days.at(-2)).toMatchObject({ count: 1, level: 1 });
+    expect(pulse.streak).toBe(2);
+    expect(pulse.weekTotal).toBe(2);
+    expect(pulse.activeDays).toBe(2);
+    expect(pulse.maxCount).toBe(1);
+    expect(getLearningPulse(goal, 12, NOW).days).toHaveLength(56);
+  });
+
+  it('keeps the streak from yesterday when today has no completion yet', () => {
+    let goal = addLearningStage(makeGoal(), '阶段', NOW);
+    const stageId = goal.stages[0].id;
+    goal = addItem(goal, stageId, '一');
+    goal = toggleLearningItem(goal, stageId, goal.stages[0].items[0].id, new Date(2026, 10, 28, 12));
+
+    const pulse = getLearningPulse(goal, 2, new Date(2026, 10, 29, 8));
+    expect(pulse.days).toHaveLength(14);
+    expect(pulse.days.at(-1)?.count).toBe(0);
+    expect(pulse.streak).toBe(1);
   });
 
   it('computes days until a local target date', () => {

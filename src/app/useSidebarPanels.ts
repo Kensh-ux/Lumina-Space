@@ -3,7 +3,19 @@ import type { RefObject } from 'react';
 import { closeOverlay, getActiveOverlay, openOverlay, subscribeOverlay } from '../lib/overlay';
 import type { SidebarLayout } from './useSidebar';
 
-export type SidebarPanelId = 'today' | 'planner' | 'learning' | 'journal' | 'focus' | 'settings';
+export type SidebarPanelId =
+  | 'today'
+  | 'planner'
+  | 'learning'
+  | 'journal'
+  | 'focus'
+  | 'ai'
+  | 'settings';
+
+export interface SidebarPanelRequest {
+  panel: SidebarPanelId;
+  token: number;
+}
 
 interface UseSidebarPanelsResult {
   activePanel: SidebarPanelId;
@@ -19,6 +31,7 @@ export function useSidebarPanels(
   initialPanel: SidebarPanelId | null,
   layout: SidebarLayout,
   onPanelChange?: (panel: SidebarPanelId) => void,
+  panelRequest?: SidebarPanelRequest | null,
 ): UseSidebarPanelsResult {
   const [activePanel, setActivePanel] = useState<SidebarPanelId>(initialPanel ?? 'today');
   const [sheetOpen, setSheetOpen] = useState(Boolean(initialPanel));
@@ -34,11 +47,25 @@ export function useSidebarPanels(
     learning: null,
     journal: null,
     focus: null,
+    ai: null,
     settings: null,
   });
   const firstSheetEffectRef = useRef(true);
   const previousSheetRef = useRef(sheetOpen);
+  const isMobileRef = useRef(isMobile);
+  isMobileRef.current = isMobile;
   const { expanded } = layout;
+
+  // 主视图里的「问问 AI / 新建任务」也能把侧栏选中项带过去。
+  useEffect(() => {
+    if (!panelRequest) {
+      return;
+    }
+    setActivePanel(panelRequest.panel);
+    if (isMobileRef.current) {
+      setSheetOpen(false);
+    }
+  }, [panelRequest]);
 
   useEffect(() => {
     const query = window.matchMedia('(max-width: 1119px)');
@@ -121,6 +148,11 @@ export function useSidebarPanels(
         onPanelChange?.(id);
       }
       setActivePanel(id);
+      if (id === 'ai' && isMobile) {
+        // 全局助手是整页视图，移动端选完直接把 sheet 收掉。
+        setSheetOpen(false);
+        return;
+      }
       if (isMobile) {
         setSheetOpen((previous) => !(previous && activePanel === id));
         return;

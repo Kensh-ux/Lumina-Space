@@ -1,15 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   AiRequestError,
-  buildAssistantMessages,
-  buildFrameworkMessages,
   chatComplete,
   describeAiError,
+} from '../src/features/ai/aiClient';
+import { MAX_CHAT_MESSAGE, buildChatMessages } from '../src/features/ai/chat';
+import {
+  buildFrameworkMessages,
   generateLearningPlan,
   parseLearningPlan,
-} from '../src/features/learning/ai';
+} from '../src/features/ai/framework';
+import type { AiConfig } from '../src/features/ai/aiConfig';
+import type { AiAttachment } from '../src/features/ai/sessions';
 import { createLearningGoal } from '../src/features/learning/learning';
-import type { AiConfig } from '../src/features/learning/aiConfig';
 import type { LearningGoal } from '../src/lib/types';
 
 const CONFIG: AiConfig = {
@@ -80,17 +83,33 @@ describe('prompts', () => {
     expect(messages[1].content).toContain('"summary"');
   });
 
-  it('keeps only the last twelve history messages and caps the new message', () => {
+  it('keeps only the last twelve history turns and caps the new message', () => {
     const history = Array.from({ length: 20 }, (_, index) => ({
       role: index % 2 === 0 ? ('user' as const) : ('assistant' as const),
       content: `message-${index}`,
     }));
-    const messages = buildAssistantMessages(GOAL, history, 'x'.repeat(2500));
+    const messages = buildChatMessages('长期任务：2 个', history, 'x'.repeat(5000));
     expect(messages[0].role).toBe('system');
+    expect(messages[0].content).toContain('长期任务：2 个');
     expect(messages).toHaveLength(14);
     expect(messages[1].content).toBe('message-8');
-    expect(messages.at(-1)?.content).toHaveLength(2000);
-    expect(messages.at(-1)?.content).not.toBeUndefined();
+    const last = messages.at(-1);
+    expect(typeof last?.content === 'string' ? last.content.length : 0).toBe(MAX_CHAT_MESSAGE);
+  });
+
+  it('builds multimodal user parts when images are attached', () => {
+    const attachment: AiAttachment = {
+      id: 'att-1',
+      name: '题目.png',
+      dataUrl: 'data:image/png;base64,abc',
+    };
+    const messages = buildChatMessages('', [], '看看这道题', [attachment]);
+    const last = messages.at(-1);
+    expect(Array.isArray(last?.content)).toBe(true);
+    expect(last?.content).toEqual([
+      { type: 'text', text: '看看这道题' },
+      { type: 'image_url', image_url: { url: 'data:image/png;base64,abc' } },
+    ]);
   });
 });
 

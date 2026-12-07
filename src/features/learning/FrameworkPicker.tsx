@@ -1,36 +1,91 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import type { Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { useModalFocus } from '../../lib/useModalFocus';
-import type { LearningGoal } from '../../lib/types';
-import { LEARNING_FRAMEWORK_EXAMPLES, createGoalFromFramework, getLearningKindLabel, type LearningFrameworkExample } from './frameworks';
+import type { LearningGoal, LearningGoalKind } from '../../lib/types';
+import {
+  LEARNING_KIND_OPTIONS,
+  createGoalFromFramework,
+  getFrameworkExample,
+  getLearningKindOption,
+  type LearningFrameworkExample,
+  type LearningKindOption,
+} from './frameworks';
 import styles from './FrameworkPicker.module.css';
 
 interface FrameworkPickerProps {
   onClose: () => void;
   onCreate: (goal: LearningGoal) => void;
-  onCustom: () => void;
+  onBlank: (kind: LearningGoalKind) => void;
 }
 
 function countItems(example: LearningFrameworkExample): number {
   return example.stages.reduce((total, stage) => total + stage.items.length, 0);
 }
 
-export default function FrameworkPicker({ onClose, onCreate, onCustom }: FrameworkPickerProps) {
-  const [selected, setSelected] = useState<LearningFrameworkExample | null>(null);
+function KindCard({
+  option,
+  buttonRef,
+  onOpen,
+}: {
+  option: LearningKindOption;
+  buttonRef?: Ref<HTMLButtonElement>;
+  onOpen: (option: LearningKindOption) => void;
+}) {
+  const example = getFrameworkExample(option.kind);
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      className={`${styles.card} ${example ? '' : styles.blankCard}`}
+      onClick={() => onOpen(option)}
+    >
+      <span className={styles.cardHead}>
+        <span className={styles.icon} aria-hidden="true">
+          {option.icon}
+        </span>
+        <span className={styles.cardKind}>{option.label}</span>
+      </span>
+      <span className={styles.tagline}>{option.tagline}</span>
+      {example ? (
+        <span className={styles.example}>
+          <span className={styles.guessTag}>猜你想选</span>
+          <span className={styles.exampleTitle}>{example.title}</span>
+          <span className={styles.exampleMeta}>
+            {example.stages.length} 个阶段 · {countItems(example)} 个条目
+          </span>
+        </span>
+      ) : (
+        <span className={styles.blankHint}>不套示例，直接得到一个空白框架</span>
+      )}
+      <span className={styles.cardHint}>
+        {example ? '看示例，或从空白开始' : '点击新建'}
+      </span>
+    </button>
+  );
+}
+
+export default function FrameworkPicker({ onClose, onCreate, onBlank }: FrameworkPickerProps) {
+  const [selectedKind, setSelectedKind] = useState<LearningGoalKind | null>(null);
   const [error, setError] = useState('');
   const firstCardRef = useRef<HTMLButtonElement>(null);
   const backButtonRef = useRef<HTMLButtonElement>(null);
-  const triggerRef = useRef<HTMLElement | null>(document.activeElement instanceof HTMLElement ? document.activeElement : null);
+  const triggerRef = useRef<HTMLElement | null>(
+    document.activeElement instanceof HTMLElement ? document.activeElement : null,
+  );
   const headingId = useId();
   const { dialogRef, handleKeyDown } = useModalFocus();
 
+  const selectedOption = selectedKind ? getLearningKindOption(selectedKind) : null;
+  const selectedExample = selectedKind ? getFrameworkExample(selectedKind) : undefined;
+
   useEffect(() => {
-    if (selected) {
+    if (selectedKind) {
       backButtonRef.current?.focus();
     } else {
       firstCardRef.current?.focus();
     }
-  }, [selected]);
+  }, [selectedKind]);
 
   useEffect(() => {
     const trigger = triggerRef.current;
@@ -54,11 +109,20 @@ export default function FrameworkPicker({ onClose, onCreate, onCustom }: Framewo
     return () => document.removeEventListener('keydown', handleEscape, true);
   }, [onClose]);
 
-  const handleUseFramework = () => {
-    if (!selected) {
+  const openKind = (option: LearningKindOption) => {
+    setError('');
+    if (!getFrameworkExample(option.kind)) {
+      onBlank(option.kind);
       return;
     }
-    const goal = createGoalFromFramework(selected);
+    setSelectedKind(option.kind);
+  };
+
+  const handleUseExample = () => {
+    if (!selectedExample) {
+      return;
+    }
+    const goal = createGoalFromFramework(selectedExample);
     if (!goal) {
       setError('这个示例暂时不可用，换一个试试。');
       return;
@@ -86,10 +150,12 @@ export default function FrameworkPicker({ onClose, onCreate, onCustom }: Framewo
         <div className={styles.header}>
           <div>
             <h2 id={headingId} className={styles.title}>
-              {selected ? selected.title : '新建学习任务'}
+              {selectedOption ? selectedOption.label : '新建学习任务'}
             </h2>
             <p className={styles.subtitle}>
-              {selected ? '先看看完整示例，再决定要不要用。' : '选一个框架，示例里的阶段和条目都能改。'}
+              {selectedOption
+                ? '示例只是起点，创建后阶段、条目和日期都可以改。'
+                : '先选任务类型。示例只是参考，不选示例就从空白框架开始。'}
             </p>
           </div>
           <button type="button" className={styles.closeButton} aria-label="关闭" onClick={onClose}>
@@ -97,7 +163,7 @@ export default function FrameworkPicker({ onClose, onCreate, onCustom }: Framewo
           </button>
         </div>
 
-        {selected ? (
+        {selectedOption ? (
           <div className={styles.preview}>
             <button
               ref={backButtonRef}
@@ -105,91 +171,92 @@ export default function FrameworkPicker({ onClose, onCreate, onCustom }: Framewo
               className={styles.backButton}
               onClick={() => {
                 setError('');
-                setSelected(null);
+                setSelectedKind(null);
               }}
             >
-              ← 返回框架列表
+              ← 返回类型列表
             </button>
 
-            <p className={styles.description}>{selected.description}</p>
+            {selectedExample ? (
+              <div className={styles.exampleBanner}>
+                <div className={styles.exampleBannerCopy}>
+                  <span className={styles.guessTag}>猜你想选</span>
+                  <strong className={styles.exampleBannerTitle}>{selectedExample.title}</strong>
+                </div>
+                <span className={styles.exampleBannerMeta}>
+                  {selectedExample.stages.length} 个阶段 ·{' '}
+                  {countItems(selectedExample)} 个条目
+                </span>
+              </div>
+            ) : null}
+
+            <p className={styles.description}>{selectedOption.description}</p>
             <div className={styles.previewMeta}>
-              <span className={styles.pill}>{getLearningKindLabel(selected.kind)}</span>
-              <span className={styles.pill}>
-                {selected.targetDate ? `目标日期 ${selected.targetDate}` : '暂不设目标日期'}
-              </span>
-              {selected.reading ? (
-                <span className={styles.pill}>共 {selected.reading.totalPages} 页</span>
+              <span className={styles.pill}>{selectedOption.label}</span>
+              {selectedExample?.targetDate ? (
+                <span className={styles.pill}>目标日期 {selectedExample.targetDate}</span>
+              ) : (
+                <span className={styles.pill}>暂不设目标日期</span>
+              )}
+              {selectedExample?.reading ? (
+                <span className={styles.pill}>共 {selectedExample.reading.totalPages} 页</span>
               ) : null}
-              {selected.sprint ? (
-                <span className={styles.pill}>目标分 {selected.sprint.targetScore ?? '未设置'}</span>
+              {selectedExample?.sprint ? (
+                <span className={styles.pill}>
+                  目标分 {selectedExample.sprint.targetScore ?? '未设置'}
+                </span>
               ) : null}
             </div>
 
-            <div className={styles.stageList}>
-              {selected.stages.map((stage) => (
-                <section key={stage.title} className={styles.stage}>
-                  <h3 className={styles.stageTitle}>
-                    {stage.title}<span className={styles.stageCount}>{stage.items.length}</span>
-                  </h3>
-                  <ul className={styles.stageItems}>
-                    {stage.items.map((item) => (
-                      <li key={item}>{item}</li>
-                    ))}
-                  </ul>
-                </section>
-              ))}
-            </div>
+            {selectedExample ? (
+              <div className={styles.stageList}>
+                {selectedExample.stages.map((stage) => (
+                  <section key={stage.title} className={styles.stage}>
+                    <h3 className={styles.stageTitle}>
+                      {stage.title}
+                      <span className={styles.stageCount}>{stage.items.length}</span>
+                    </h3>
+                    <ul className={styles.stageItems}>
+                      {stage.items.map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+            ) : null}
 
-            <p className={styles.note}>创建后阶段、条目、日期都可以修改。</p>
-            {error ? <p className={styles.error} role="alert">{error}</p> : null}
+            <p className={styles.note}>
+              「从空白开始」只会保留这个类型，不会带入示例里的阶段和条目。
+            </p>
+            {error ? (
+              <p className={styles.error} role="alert">
+                {error}
+              </p>
+            ) : null}
             <div className={styles.actions}>
               <button
                 type="button"
-                className={styles.cancelButton}
-                onClick={() => {
-                  setError('');
-                  setSelected(null);
-                }}
+                className={styles.secondaryButton}
+                onClick={() => onBlank(selectedOption.kind)}
               >
-                只看看
+                从空白开始
               </button>
-              <button type="button" className={styles.useButton} onClick={handleUseFramework}>
-                使用这个框架
+              <button type="button" className={styles.useButton} onClick={handleUseExample}>
+                使用这个示例
               </button>
             </div>
           </div>
         ) : (
           <div className={styles.grid}>
-            {LEARNING_FRAMEWORK_EXAMPLES.map((example, index) => (
-              <button
-                key={example.kind}
-                ref={index === 0 ? firstCardRef : undefined}
-                type="button"
-                className={styles.card}
-                onClick={() => setSelected(example)}
-              >
-                <span className={styles.cardTop}>
-                  <span className={styles.icon} aria-hidden="true">
-                    {example.icon}
-                  </span>
-                  <span className={styles.badge}>{getLearningKindLabel(example.kind)}</span>
-                </span>
-                <span className={styles.cardTitle}>{example.title}</span>
-                <span className={styles.guess}>{example.guessLabel}</span>
-                <span className={styles.meta}>{example.stages.length} 个阶段 · {countItems(example)} 个条目</span>
-              </button>
+            {LEARNING_KIND_OPTIONS.map((option, index) => (
+              <KindCard
+                key={option.kind}
+                option={option}
+                buttonRef={index === 0 ? firstCardRef : undefined}
+                onOpen={openKind}
+              />
             ))}
-            <button type="button" className={`${styles.card} ${styles.customCard}`} onClick={onCustom}>
-              <span className={styles.cardTop}>
-                <span className={styles.icon} aria-hidden="true">
-                  ✏️
-                </span>
-                <span className={styles.badge}>自定义</span>
-              </span>
-              <span className={styles.cardTitle}>自定义空白目标</span>
-              <span className={styles.guess}>从空白开始，自己拆阶段</span>
-              <span className={styles.meta}>不套用示例</span>
-            </button>
           </div>
         )}
       </div>

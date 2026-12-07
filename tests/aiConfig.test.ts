@@ -9,7 +9,7 @@ import {
   normalizeAiConfig,
   resolveChatEndpoint,
   saveAiConfig,
-} from '../src/features/learning/aiConfig';
+} from '../src/features/ai/aiConfig';
 
 function memoryStorage(): Storage {
   const map = new Map<string, string>();

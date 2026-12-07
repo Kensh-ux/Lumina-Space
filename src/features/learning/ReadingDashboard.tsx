@@ -10,11 +10,13 @@ import {
 import {
   addReadingNote,
   deleteReadingNote,
+  getDaysUntil,
   getReadingProgress,
   getStageProgress,
   updateReadingPage,
 } from './learning';
 import DashboardHeader from './DashboardHeader';
+import LearningPulse from './LearningPulse';
 import LearningStages from './LearningStages';
 import styles from './Dashboard.module.css';
 
@@ -56,6 +58,11 @@ function ReadingPagePlate({
   onSaveGoal: (goal: LearningGoal) => void;
 }) {
   const [pageDraft, setPageDraft] = useState(String(reading.currentPage));
+  const days = getDaysUntil(goal.targetDate);
+  const dailyPages =
+    days !== null && days > 0 && progress.remainingPages > 0
+      ? Math.ceil(progress.remainingPages / days)
+      : null;
 
   useEffect(() => {
     setPageDraft(String(reading.currentPage));
@@ -92,6 +99,11 @@ function ReadingPagePlate({
       <p className={styles.readingRemaining}>
         还剩 {progress.remainingPages} 页 · 已读 {progress.percent}%
       </p>
+      {dailyPages !== null ? (
+        <p className={styles.readingPace}>
+          按目标日期，每天约读 <strong>{dailyPages}</strong> 页
+        </p>
+      ) : null}
       <form className={styles.pageControls} onSubmit={submitPage}>
         <button
           type="button"
@@ -293,6 +305,8 @@ export default function ReadingDashboard({
             />
             <ReadingNotesPanel goal={goal} reading={reading} onSaveGoal={onSaveGoal} />
           </section>
+
+          <LearningPulse goal={goal} />
 
           <section className={styles.readingChapters} aria-label="章节目录">
             <div className={styles.sectionHead}>

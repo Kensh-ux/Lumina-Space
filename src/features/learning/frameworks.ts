@@ -2,8 +2,6 @@ import type { LearningGoal, LearningGoalKind } from '../../lib/types';
 import {
   applyLearningPlan,
   createLearningGoal,
-  createReadingState,
-  createSprintState,
   type LearningPlanStage,
 } from './learning';
 
@@ -35,6 +33,72 @@ export const LEARNING_KIND_LABELS: Record<LearningGoalKind, string> = {
 
 export function getLearningKindLabel(kind: LearningGoalKind): string {
   return LEARNING_KIND_LABELS[kind];
+}
+
+export interface LearningKindOption {
+  kind: LearningGoalKind;
+  label: string;
+  icon: string;
+  tagline: string;
+  description: string;
+}
+
+export const LEARNING_KIND_OPTIONS: readonly LearningKindOption[] = [
+  {
+    kind: 'exam',
+    label: LEARNING_KIND_LABELS.exam,
+    icon: '🎯',
+    tagline: '多科目并行，按科目往下拆',
+    description:
+      '适合考研、统考这类要同时推进多个科目的目标。每个科目就是一个阶段，可以单独添加小任务和复习。',
+  },
+  {
+    kind: 'skill',
+    label: LEARNING_KIND_LABELS.skill,
+    icon: '💻',
+    tagline: '一条阶梯，从基础到做出东西',
+    description:
+      '适合学一门语言、工具或技能。按基础、进阶、项目分成阶段，每天勾掉一个小任务。',
+  },
+  {
+    kind: 'reading',
+    label: LEARNING_KIND_LABELS.reading,
+    icon: '📖',
+    tagline: '页码进度 + 章节 + 阅读随感',
+    description:
+      '适合读完一本书。总页数决定进度条，章节用来拆读，随手记下的感悟会按页码收好。',
+  },
+  {
+    kind: 'sprint',
+    label: LEARNING_KIND_LABELS.sprint,
+    icon: '⏱️',
+    tagline: '倒计时 + 模考趋势 + 今日训练',
+    description:
+      '适合考试临近的冲刺。盯着倒计时，记录每次模考分数，再按题型安排每天的训练。',
+  },
+  {
+    kind: 'course',
+    label: LEARNING_KIND_LABELS.course,
+    icon: '🎓',
+    tagline: '按周推进的课程大纲',
+    description:
+      '适合公开课、网课或学校课程。一周一个阶段，把看完课、完成作业拆成可勾选的小任务。',
+  },
+  {
+    kind: 'custom',
+    label: LEARNING_KIND_LABELS.custom,
+    icon: '✏️',
+    tagline: '不套示例，从空白开始',
+    description:
+      '没有合适的类型时选它。自己起标题、拆阶段，数据结构和其余类型完全一样。',
+  },
+];
+
+export function getLearningKindOption(kind: LearningGoalKind): LearningKindOption {
+  return (
+    LEARNING_KIND_OPTIONS.find((option) => option.kind === kind) ??
+    LEARNING_KIND_OPTIONS[LEARNING_KIND_OPTIONS.length - 1]
+  );
 }
 
 export const LEARNING_FRAMEWORK_EXAMPLES: readonly LearningFrameworkExample[] = [
@@ -201,33 +265,29 @@ export function createGoalFromFramework(
       title: example.title,
       description: example.description,
       targetDate: example.targetDate ?? null,
+      kind: example.kind,
+      ...(example.reading ? { readingTotalPages: example.reading.totalPages } : {}),
+      ...(example.sprint ? { sprintTargetScore: example.sprint.targetScore } : {}),
     },
     now,
   );
   if (!goal) {
     return null;
   }
-  const withPlan = applyLearningPlan(
+  const next = applyLearningPlan(
     goal,
     { summary: '', stages: example.stages },
     'replace',
     now,
   );
-  const next: LearningGoal = { ...withPlan, kind: example.kind };
-  if (example.reading) {
-    const reading = createReadingState(example.reading.totalPages);
-    if (reading) {
-      next.reading = {
-        ...reading,
-        currentPage: Math.max(
-          0,
-          Math.min(reading.totalPages, Math.round(example.reading.currentPage)),
-        ),
-      };
-    }
-  }
-  if (example.sprint) {
-    next.sprint = createSprintState(example.sprint.targetScore);
+  if (example.reading && next.reading) {
+    next.reading = {
+      ...next.reading,
+      currentPage: Math.max(
+        0,
+        Math.min(next.reading.totalPages, Math.round(example.reading.currentPage)),
+      ),
+    };
   }
   return next;
 }

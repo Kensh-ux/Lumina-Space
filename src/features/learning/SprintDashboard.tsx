@@ -16,6 +16,7 @@ import {
   toggleLearningItem,
 } from './learning';
 import DashboardHeader from './DashboardHeader';
+import LearningPulse from './LearningPulse';
 import LearningStages from './LearningStages';
 import styles from './Dashboard.module.css';
 
@@ -45,7 +46,13 @@ function countdownText(days: number | null): string {
   return `已过期 ${Math.abs(days)} 天`;
 }
 
-function MockTrend({ mocks }: { mocks: readonly SprintMockScore[] }) {
+function MockTrend({
+  mocks,
+  targetScore,
+}: {
+  mocks: readonly SprintMockScore[];
+  targetScore: number | null;
+}) {
   if (mocks.length === 0) {
     return <p className={styles.softEmpty}>还没有模考记录。先记录一次，看看趋势。</p>;
   }
@@ -56,8 +63,14 @@ function MockTrend({ mocks }: { mocks: readonly SprintMockScore[] }) {
   const lowest = Math.min(...scores);
   const highest = Math.max(...scores);
   const spread = Math.max(20, highest - lowest);
-  const lower = Math.max(0, lowest - spread * 0.25);
-  const upper = Math.min(LEARNING_SPRINT_SCORE_MAX, highest + spread * 0.25);
+  const lower = Math.max(
+    0,
+    Math.min(lowest, targetScore ?? lowest) - spread * 0.25,
+  );
+  const upper = Math.min(
+    LEARNING_SPRINT_SCORE_MAX,
+    Math.max(highest, targetScore ?? highest) + spread * 0.25,
+  );
   const domain = Math.max(1, upper - lower);
   const points = mocks.map((mock, index) => {
     const x =
@@ -68,6 +81,16 @@ function MockTrend({ mocks }: { mocks: readonly SprintMockScore[] }) {
       height - padding - ((mock.score - lower) / domain) * (height - padding * 2);
     return { mock, x, y };
   });
+  const targetY =
+    targetScore === null
+      ? null
+      : height - padding - ((targetScore - lower) / domain) * (height - padding * 2);
+  const areaPoints =
+    points.length > 1
+      ? `${points.map((point) => `${point.x},${point.y}`).join(' ')} ${
+          points[points.length - 1].x
+        },${height - padding} ${points[0].x},${height - padding}`
+      : null;
 
   return (
     <svg
@@ -75,7 +98,11 @@ function MockTrend({ mocks }: { mocks: readonly SprintMockScore[] }) {
       viewBox={`0 0 ${width} ${height}`}
       preserveAspectRatio="none"
       role="img"
-      aria-label="模考分数趋势"
+      aria-label={
+        targetScore === null
+          ? '模考分数趋势'
+          : `模考分数趋势，目标 ${targetScore} 分`
+      }
     >
       <line
         className={styles.chartBaseline}
@@ -84,19 +111,31 @@ function MockTrend({ mocks }: { mocks: readonly SprintMockScore[] }) {
         x2={width - padding}
         y2={height - padding}
       />
+      {areaPoints ? <polygon className={styles.chartArea} points={areaPoints} /> : null}
+      {targetY !== null ? (
+        <line
+          className={styles.chartTarget}
+          x1={padding}
+          y1={targetY}
+          x2={width - padding}
+          y2={targetY}
+        />
+      ) : null}
       {points.length > 1 ? (
         <polyline
           className={styles.chartLine}
           points={points.map((point) => `${point.x},${point.y}`).join(' ')}
         />
       ) : null}
-      {points.map((point) => (
+      {points.map((point, index) => (
         <circle
           key={point.mock.id}
-          className={styles.chartDot}
+          className={`${styles.chartDot} ${
+            index === points.length - 1 ? styles.chartDotLatest : ''
+          }`}
           cx={point.x}
           cy={point.y}
-          r={4}
+          r={index === points.length - 1 ? 5 : 4}
         >
           <title>{`${point.mock.date} · ${point.mock.score} 分`}</title>
         </circle>
@@ -118,6 +157,16 @@ function MockScoreSection({
   const [dateDraft, setDateDraft] = useState(toLocalDateString());
   const [formError, setFormError] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<SprintMockScore | null>(null);
+  const summary = getSprintSummary(goal);
+  const targetScore = summary?.targetScore ?? null;
+  const targetHint =
+    targetScore === null
+      ? '还没有设置目标分'
+      : summary?.gap === null || summary?.gap === undefined
+        ? `目标 ${targetScore} 分`
+        : summary.gap > 0
+          ? `目标 ${targetScore} 分 · 还差 ${summary.gap}`
+          : `目标 ${targetScore} 分 · 超 ${Math.abs(summary.gap)}`;
 
   const submitMock = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -145,9 +194,9 @@ function MockScoreSection({
     <section className={styles.sprintChartCard} aria-label="模考趋势">
       <div className={styles.sectionHead}>
         <h3 className={styles.sectionTitle}>模考趋势</h3>
-        <span className={styles.sectionHint}>按日期排序</span>
+        <span className={styles.sectionHint}>{targetHint}</span>
       </div>
-      <MockTrend mocks={mocks} />
+      <MockTrend mocks={mocks} targetScore={targetScore} />
       {mocks.length > 0 ? (
         <ul className={styles.mockList}>
           {mocks.map((mock) => (
@@ -254,6 +303,8 @@ export default function SprintDashboard({
           </div>
         </div>
       </section>
+
+      <LearningPulse goal={goal} />
 
       <div className={styles.sprintLayout}>
         {sprint ? (

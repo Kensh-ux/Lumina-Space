@@ -1,28 +1,31 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { useAudio } from '../../lib/AudioProvider';
 import {
   AI_PRESETS,
   findPreset,
   normalizeAiConfig,
   type AiConfig,
 } from './aiConfig';
-import styles from './AiAssistant.module.css';
+import styles from './Ai.module.css';
 
 interface AiConfigFormProps {
   initial: AiConfig;
   canCancel: boolean;
-  onSave: (config: AiConfig) => void;
+  onSave: (config: AiConfig) => boolean;
   onCancel: () => void;
 }
 
-export default function AiConfigForm({ initial, canCancel, onSave, onCancel }: AiConfigFormProps) {
+export default function AiConfigForm({
+  initial,
+  canCancel,
+  onSave,
+  onCancel,
+}: AiConfigFormProps) {
   const [baseUrl, setBaseUrl] = useState(initial.baseUrl);
   const [model, setModel] = useState(initial.model);
   const [apiKey, setApiKey] = useState(initial.apiKey);
   const [showKey, setShowKey] = useState(false);
   const [error, setError] = useState('');
-  const { playClick } = useAudio();
   const activePreset = findPreset(baseUrl, model);
 
   const choosePreset = (presetId: string) => {
@@ -42,8 +45,11 @@ export default function AiConfigForm({ initial, canCancel, onSave, onCancel }: A
       setError('请填写以 http:// 或 https:// 开头的接口地址，并填写模型名称。');
       return;
     }
-    playClick();
-    onSave(normalized);
+    if (!onSave(normalized)) {
+      setError('保存失败，可能是浏览器禁用了本地存储。');
+      return;
+    }
+    setError('');
   };
 
   return (
@@ -125,11 +131,11 @@ export default function AiConfigForm({ initial, canCancel, onSave, onCancel }: A
         密钥只保存在这台设备的 localStorage 中，不会随导出或同步上传。公共电脑上请不要保存。
       </p>
       <p className={styles.configHint}>
-        如果请求失败，先确认服务商允许浏览器跨域调用；不允许时需要在服务商侧配置代理。
+        如果要发图片，模型需要支持视觉输入（例如 gpt-4o-mini、glm-4v）。如果请求失败，先确认服务商允许浏览器跨域调用。
       </p>
 
       {error ? (
-        <p className={styles.error} role="alert">
+        <p className={styles.formError} role="alert">
           {error}
         </p>
       ) : null}

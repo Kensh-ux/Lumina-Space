@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   LEARNING_FRAMEWORK_EXAMPLES,
   LEARNING_KIND_LABELS,
+  LEARNING_KIND_OPTIONS,
   createGoalFromFramework,
   getFrameworkExample,
   getLearningKindLabel,
+  getLearningKindOption,
 } from '../src/features/learning/frameworks';
 import { LEARNING_GOAL_KINDS } from '../src/lib/types';
 
@@ -110,5 +112,19 @@ describe('learning framework examples', () => {
     }
     expect(getLearningKindLabel('exam')).toBe('大目标 · 多科目');
     expect(getLearningKindLabel('skill')).toBe('小目标 · 语言技能');
+  });
+
+  it('offers one type-first option per kind with a clear label and tagline', () => {
+    expect(LEARNING_KIND_OPTIONS.map((option) => option.kind)).toEqual(LEARNING_GOAL_KINDS);
+    for (const option of LEARNING_KIND_OPTIONS) {
+      expect(option.label).toBe(LEARNING_KIND_LABELS[option.kind]);
+      expect(option.icon.trim()).not.toBe('');
+      expect(option.tagline.trim()).not.toBe('');
+      expect(option.description.trim()).not.toBe('');
+      expect(getLearningKindOption(option.kind)).toBe(option);
+    }
+    expect(getLearningKindOption('custom').kind).toBe('custom');
+    expect(getFrameworkExample('custom')).toBeUndefined();
+    expect(getLearningKindOption('missing' as never).kind).toBe('custom');
   });
 });

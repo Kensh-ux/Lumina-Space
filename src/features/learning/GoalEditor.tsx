@@ -5,21 +5,33 @@ import { useModalFocus } from '../../lib/useModalFocus';
 import {
   LEARNING_GOAL_DESCRIPTION_MAX_LENGTH,
   LEARNING_GOAL_TITLE_MAX_LENGTH,
+  LEARNING_READING_PAGE_MAX,
+  LEARNING_SPRINT_SCORE_MAX,
   type LearningGoal,
+  type LearningGoalKind,
 } from '../../lib/types';
+import { getLearningKindLabel } from './frameworks';
 import type { LearningGoalInput } from './learning';
 import styles from './GoalEditor.module.css';
 
 interface GoalEditorProps {
   goal?: LearningGoal;
+  initialKind?: LearningGoalKind;
   onCancel: () => void;
   onSave: (input: LearningGoalInput) => void;
 }
 
-export default function GoalEditor({ goal, onCancel, onSave }: GoalEditorProps) {
+export default function GoalEditor({ goal, initialKind, onCancel, onSave }: GoalEditorProps) {
+  const kind = goal?.kind ?? initialKind ?? 'custom';
   const [title, setTitle] = useState(goal?.title ?? '');
   const [description, setDescription] = useState(goal?.description ?? '');
   const [targetDate, setTargetDate] = useState(goal?.targetDate ?? '');
+  const [readingPages, setReadingPages] = useState(
+    goal?.reading ? String(goal.reading.totalPages) : '',
+  );
+  const [sprintTarget, setSprintTarget] = useState(
+    goal?.sprint?.targetScore != null ? String(goal.sprint.targetScore) : '',
+  );
   const [error, setError] = useState('');
   const titleRef = useRef<HTMLInputElement>(null);
   const triggerRef = useRef<HTMLElement | null>(
@@ -60,10 +72,38 @@ export default function GoalEditor({ goal, onCancel, onSave }: GoalEditorProps) 
       setError('给这个任务起一个名字。');
       return;
     }
+    let totalPages: number | null = null;
+    if (kind === 'reading') {
+      totalPages = Number(readingPages);
+      if (
+        readingPages.trim() === '' ||
+        !Number.isInteger(totalPages) ||
+        totalPages < 1 ||
+        totalPages > LEARNING_READING_PAGE_MAX
+      ) {
+        setError(`全书页数需要是 1 到 ${LEARNING_READING_PAGE_MAX} 的整数。`);
+        return;
+      }
+    }
+    let targetScore: number | null = null;
+    if (kind === 'sprint' && sprintTarget.trim() !== '') {
+      targetScore = Number(sprintTarget);
+      if (
+        !Number.isInteger(targetScore) ||
+        targetScore < 0 ||
+        targetScore > LEARNING_SPRINT_SCORE_MAX
+      ) {
+        setError(`目标分需要是 0 到 ${LEARNING_SPRINT_SCORE_MAX} 的整数，或留空。`);
+        return;
+      }
+    }
     onSave({
       title,
       description,
       targetDate: targetDate || null,
+      kind,
+      ...(kind === 'reading' ? { readingTotalPages: totalPages } : {}),
+      ...(kind === 'sprint' ? { sprintTargetScore: targetScore } : {}),
     });
   };
 
@@ -89,7 +129,10 @@ export default function GoalEditor({ goal, onCancel, onSave }: GoalEditorProps) 
             <h2 id={headingId} className={styles.title}>
               {goal ? '编辑任务' : '新建任务'}
             </h2>
-            <p className={styles.subtitle}>一个长期目标，后面再拆成阶段和小任务。</p>
+            <p className={styles.subtitle}>
+              <span className={styles.kindTag}>{getLearningKindLabel(kind)}</span>
+              {goal ? '任务类型创建后保持不变。' : '先按这个类型建框架，阶段和条目以后再慢慢补。'}
+            </p>
           </div>
           <button type="button" className={styles.closeButton} aria-label="关闭" onClick={onCancel}>
             ×
@@ -144,6 +187,50 @@ export default function GoalEditor({ goal, onCancel, onSave }: GoalEditorProps) 
               ) : null}
             </div>
           </label>
+
+          {kind === 'reading' ? (
+            <label className={styles.field}>
+              <span className={styles.label}>全书页数</span>
+              <input
+                type="number"
+                className={styles.input}
+                min={1}
+                max={LEARNING_READING_PAGE_MAX}
+                step={1}
+                value={readingPages}
+                placeholder="例如 320"
+                onChange={(event) => {
+                  setReadingPages(event.target.value);
+                  setError('');
+                }}
+              />
+              <span className={styles.fieldHint}>
+                阅读进度和随感页码都按这个总页数计算。
+              </span>
+            </label>
+          ) : null}
+
+          {kind === 'sprint' ? (
+            <label className={styles.field}>
+              <span className={styles.label}>目标分（可选）</span>
+              <input
+                type="number"
+                className={styles.input}
+                min={0}
+                max={LEARNING_SPRINT_SCORE_MAX}
+                step={1}
+                value={sprintTarget}
+                placeholder="例如 500"
+                onChange={(event) => {
+                  setSprintTarget(event.target.value);
+                  setError('');
+                }}
+              />
+              <span className={styles.fieldHint}>
+                目标分只用来对照模考趋势，不影响任务进度。
+              </span>
+            </label>
+          ) : null}
 
           {error ? (
             <p className={styles.error} role="alert">

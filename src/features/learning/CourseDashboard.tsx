@@ -11,6 +11,7 @@ import {
   toggleLearningItem,
 } from './learning';
 import DashboardHeader from './DashboardHeader';
+import LearningPulse from './LearningPulse';
 import LearningStages from './LearningStages';
 import styles from './Dashboard.module.css';
 
@@ -98,8 +99,35 @@ export default function CourseDashboard({
             )}
           </section>
 
+          <LearningPulse goal={goal} />
+
           <div className={styles.courseLayout}>
             <div className={styles.courseOutlineColumn}>
+              <div className={styles.courseTrack} aria-label="模块进度轨道">
+                {goal.stages.map((stage, index) => {
+                  const entry = stageProgress[index];
+                  return (
+                    <button
+                      key={stage.id}
+                      type="button"
+                      className={styles.courseTrackSegment}
+                      data-current={selected?.id === stage.id ? 'true' : 'false'}
+                      title={`${stage.title}：${entry.done}/${entry.total}`}
+                      aria-label={`第 ${index + 1} 模块 ${stage.title}，完成 ${entry.percent}%`}
+                      onClick={() => setSelectedStageId(stage.id)}
+                    >
+                      <span
+                        className={styles.courseTrackFill}
+                        style={{ width: `${entry.percent}%` }}
+                      />
+                      <span className={styles.courseTrackIndex}>
+                        {String(index + 1).padStart(2, '0')}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
               <ol className={styles.courseOutline}>
                 {goal.stages.map((stage, index) => {
                   const entry = stageProgress[index];

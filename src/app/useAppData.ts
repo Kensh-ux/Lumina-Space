@@ -30,7 +30,8 @@ import {
   updateMoodNote as updateMoodNoteInNotes,
   type MoodNoteInput,
 } from '../features/journal/journal';
-import { clearAiConfig } from '../features/learning/aiConfig';
+import { clearAiConfig } from '../features/ai/aiConfig';
+import { clearChatSessions } from '../features/ai/sessions';
 
 export interface UseAppDataResult {
   mood: MoodId;
@@ -202,6 +203,7 @@ export function useAppData(): UseAppDataResult {
   const clearAppData = useCallback(() => {
     clearData();
     clearAiConfig();
+    clearChatSessions();
     setPreview(null);
     setData(createDefaultData());
   }, []);

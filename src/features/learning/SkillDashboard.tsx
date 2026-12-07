@@ -9,6 +9,7 @@ import {
   toggleLearningItem,
 } from './learning';
 import DashboardHeader from './DashboardHeader';
+import LearningPulse from './LearningPulse';
 import LearningStages from './LearningStages';
 import styles from './Dashboard.module.css';
 
@@ -46,6 +47,7 @@ export default function SkillDashboard({
   const selected =
     stageProgress.find((entry) => entry.stageId === selectedStageId) ?? current;
   const nextItems = getNextLearningItems(goal, 3);
+  const level = Math.min(5, Math.max(1, Math.ceil(progress.percent / 20)));
 
   const submitStage = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -100,6 +102,23 @@ export default function SkillDashboard({
               <span>当前关卡</span>
             </div>
           </section>
+
+          <section className={styles.skillRank} aria-label="技能等级">
+            <span className={styles.skillRankBadge}>LV {level}</span>
+            <span className={styles.skillRankTrack} aria-hidden="true">
+              {Array.from({ length: 5 }, (_, index) => (
+                <span
+                  key={index}
+                  data-active={progress.percent >= (index + 1) * 20 ? 'true' : 'false'}
+                />
+              ))}
+            </span>
+            <span className={styles.skillRankLabel}>
+              已掌握 {progress.percent}% · 每 20% 升一级
+            </span>
+          </section>
+
+          <LearningPulse goal={goal} />
 
           <div className={styles.skillLayout}>
             <ol className={styles.skillPath}>

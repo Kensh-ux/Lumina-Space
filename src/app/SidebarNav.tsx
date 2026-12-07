@@ -13,6 +13,7 @@ export const MODULES: readonly ModuleMeta[] = [
   { id: 'today', label: '今日', icon: '📋' },
   { id: 'planner', label: '规划师', icon: '🗓️' },
   { id: 'learning', label: '任务', icon: '🎯' },
+  { id: 'ai', label: 'AI 助手', icon: '✦' },
   { id: 'journal', label: '情绪记录', icon: '📖' },
   { id: 'focus', label: '专注', icon: '⏳' },
   { id: 'settings', label: '设置', icon: '⚙️' },
